@@ -8,6 +8,8 @@ local HIT_WINDOW = 2
 local CAST_WINDOW = 4
 local ALERT_INTERVAL = 300
 local MAX_CAST_MEMORY = 200
+local METER_RETRY = 1
+local METER_WAIT = 60
 
 local frame = CreateFrame("Frame")
 local tracker = addon.Tracker.New()
@@ -25,6 +27,10 @@ local myCasts = {} -- enemy key -> {at = time, harmful = true/false/nil}
 local lastHitMe
 local monsterOnMe = false
 local autoAttacking = false
+local meterFrom = {} -- enemy key -> client meter session when the fight started
+local pendingMeter = {} -- saved fights waiting for the client's meter
+local sinceMeter = 0
+local StartUpdates -- defined below
 
 local Call, Readable = addon.Call, addon.Readable
 
@@ -39,11 +45,40 @@ local function Refresh()
     if addon.RefreshUI then addon.RefreshUI() end
 end
 
+-- Queues a saved fight to read its damage from the client's meter, which
+-- stays restricted until combat is over.
+local function QueueMeter(result)
+    local from = meterFrom[result.enemy.key]
+    meterFrom[result.enemy.key] = nil
+    if not (from and addon.MeterAvailable()) then return end
+    local to = math.max(addon.LatestMeterSession(), from)
+    pendingMeter[#pendingMeter + 1] = {encounter = result.encounter, enemy = result.enemy,
+        from = from, to = to, giveUpAt = GetTime() + METER_WAIT}
+    StartUpdates()
+end
+
 local function Save(results)
     for _, result in ipairs(results) do
         addon.RecordEncounter(db, result.zone, result.enemy, result.encounter)
+        QueueMeter(result)
     end
     if #results > 0 then Refresh() end
+end
+
+function addon.ReadPendingMeter()
+    local changed = false
+    for index = #pendingMeter, 1, -1 do
+        local pending = pendingMeter[index]
+        local meter, problem = addon.ReadMeterFight(pending.from, pending.to, pending.enemy)
+        if meter then
+            addon.ApplyMeter(pending.encounter, meter)
+            changed = true
+            table.remove(pendingMeter, index)
+        elseif problem == "unavailable" or problem == "error" or GetTime() >= pending.giveUpAt then
+            table.remove(pendingMeter, index)
+        end
+    end
+    if changed then Refresh() end
 end
 
 local function ForEachUnit(callback)
@@ -64,12 +99,19 @@ local function OnUpdate(_, elapsed)
             addon.FinishCombat()
         end
     end
-    if not (inCombat or finishIn or tracker:Count() > 0) then
+    if #pendingMeter > 0 and not inCombat then
+        sinceMeter = sinceMeter + elapsed
+        if sinceMeter >= METER_RETRY then
+            sinceMeter = 0
+            addon.ReadPendingMeter()
+        end
+    end
+    if not (inCombat or finishIn or tracker:Count() > 0 or #pendingMeter > 0) then
         frame:SetScript("OnUpdate", nil)
     end
 end
 
-local function StartUpdates()
+function StartUpdates()
     sinceScan = 0
     frame:SetScript("OnUpdate", OnUpdate)
 end
@@ -129,7 +171,8 @@ local function Observe(unit, enemy, now, castAtMe)
         tookDamage = Recent(damaged[enemy.key], now, DAMAGE_WINDOW),
     })
     if engaged then
-        tracker:Engage(enemy, now, addon.currentZone, GetTime())
+        local _, isNew = tracker:Engage(enemy, now, addon.currentZone, GetTime())
+        if isNew then meterFrom[enemy.key] = math.max(1, addon.LatestMeterSession()) end
         StartUpdates()
         Refresh()
     end
@@ -369,8 +412,22 @@ local function SafeRegister(event)
     return pcall(frame.RegisterEvent, frame, event)
 end
 
+-- Shows what the client's damage meter holds for its newest fight.
+local function MeterReport()
+    if not addon.MeterAvailable() then
+        Message("The client's damage meter (C_DamageMeter) is not available.")
+        return
+    end
+    local latest = addon.LatestMeterSession()
+    Message("Client damage meter: newest fight session " .. latest .. "; fights waiting for its data: "
+        .. #pendingMeter .. ".")
+    if latest == 0 then return end
+    for _, line in ipairs(addon.MeterDescribe(latest)) do Message("  " .. line) end
+end
+
 local function Status()
     Message("combat log " .. (addon.combatLog and "available" or "not available (using unit events)")
+        .. "; client damage meter " .. (addon.MeterAvailable() and "available" or "not available")
         .. "; fights in progress: " .. tracker:Count()
         .. "; alerts " .. (db.alerts and "on" or "off") .. ", sound " .. (db.alertSound and "on" or "off") .. ".")
 end
@@ -401,6 +458,8 @@ function addon.SlashCommand(input)
         Status()
     elseif command == "name" then
         NameReport()
+    elseif command == "meter" then
+        MeterReport()
     else
         Message("/fhl  show or hide the window")
         Message("/fhl lock | unlock | reset")
@@ -408,6 +467,7 @@ function addon.SlashCommand(input)
         Message("/fhl sound on|off  - play a sound with that warning")
         Message("/fhl status  - what this client lets the addon see")
         Message("/fhl name  - check where your target's surname can be read")
+        Message("/fhl meter  - show what the client's damage meter recorded last fight")
     end
 end
 

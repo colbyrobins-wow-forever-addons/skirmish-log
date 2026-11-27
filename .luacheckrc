@@ -10,5 +10,5 @@ read_globals = {
     "UnitRace", "UnitGUID", "UnitIsDeadOrGhost", "UnitIsUnit", "UnitAffectingCombat",
     "UNKNOWNOBJECT", "C_Spell", "GetSpellInfo", "IsHarmfulSpell", "GetRealZoneText", "GetZoneText",
     "RAID_CLASS_COLORS", "CUSTOM_CLASS_COLORS", "CombatLogGetCurrentEventInfo", "UISpecialFrames",
-    "C_TooltipInfo", "C_NamePlate", "TooltipDataProcessor", "Enum", "GameTooltipTextLeft1",
+    "C_TooltipInfo", "C_NamePlate", "TooltipDataProcessor", "Enum", "GameTooltipTextLeft1", "C_DamageMeter",
 }

@@ -155,3 +155,151 @@ function addon.ClassColor(classFile)
     if color then return color.r, color.g, color.b end
     return 0.75, 0.75, 0.75
 end
+
+-- Client damage meter --------------------------------------------------------
+-- The client's own damage meter (C_DamageMeter), which Details reads on
+-- clients without a combat log. It keeps one session per fight; its values
+-- are restricted during combat and readable a moment after.
+
+local Readable = addon.Readable
+local RESTRICTED = {}
+local MAX_SESSIONS = 6
+
+local function MeterTypes()
+    return Enum and Enum.DamageMeterType
+end
+
+function addon.MeterAvailable()
+    return type(C_DamageMeter) == "table" and type(MeterTypes()) == "table"
+        and type(C_DamageMeter.GetAvailableCombatSessions) == "function"
+        and type(C_DamageMeter.GetCombatSessionFromID) == "function"
+        and type(C_DamageMeter.GetCombatSessionSourceFromID) == "function"
+end
+
+-- The newest session ID the client has, or 0.
+function addon.LatestMeterSession()
+    if not addon.MeterAvailable() then return 0 end
+    local sessions = Call(C_DamageMeter.GetAvailableCombatSessions)
+    local latest = 0
+    if type(sessions) ~= "table" then return 0 end
+    for _, session in ipairs(sessions) do
+        local id = type(session) == "table" and session.sessionID
+        if Readable(id) and type(id) == "number" and id > latest then latest = id end
+    end
+    return latest
+end
+
+-- Stops the read when any value is still restricted, so it is tried again later.
+local function Open(value)
+    if value ~= nil and issecretvalue and issecretvalue(value) then error(RESTRICTED, 0) end
+    return value
+end
+
+local function Sources(sessionID, meterType)
+    if meterType == nil then return {} end
+    local session = C_DamageMeter.GetCombatSessionFromID(sessionID, meterType)
+    local sources = type(session) == "table" and Open(session.combatSources)
+    return type(sources) == "table" and sources or {}
+end
+
+local function Find(sources, test)
+    for _, source in ipairs(sources) do
+        if type(source) == "table" and test(source) then return source end
+    end
+end
+
+local function Spells(sessionID, meterType, source)
+    local data = C_DamageMeter.GetCombatSessionSourceFromID(sessionID, meterType,
+        Open(source.sourceGUID), Open(source.sourceCreatureID))
+    local list = {}
+    local spells = type(data) == "table" and Open(data.combatSpells)
+    if type(spells) ~= "table" then return list end
+    for _, spell in ipairs(spells) do
+        local id = Open(spell.spellID)
+        list[#list + 1] = {
+            name = addon.SpellName(id) or (id and ("Spell " .. tostring(id))) or "Other",
+            amount = Open(spell.totalAmount),
+            from = Open(spell.creatureName),
+        }
+    end
+    return list
+end
+
+local function Collect(into, sessionID, meterType, source)
+    into.found = true
+    local total = Open(source.totalAmount)
+    if type(total) == "number" then into.total = into.total + total end
+    for _, spell in ipairs(Spells(sessionID, meterType, source)) do into.spells[#into.spells + 1] = spell end
+end
+
+local function ReadSession(sessionID, enemy, me, raw)
+    local types = MeterTypes()
+    local function IsMe(source)
+        return Open(source.isLocalPlayer) == true or (me ~= nil and Open(source.sourceGUID) == me)
+    end
+    local target = Find(Sources(sessionID, types.EnemyDamageTaken), function(source)
+        local guid = Open(source.sourceGUID)
+        return (enemy.guid ~= nil and guid == enemy.guid) or addon.MeterNameMatches(Open(source.name), enemy.name)
+    end)
+    if target then Collect(raw.onThem, sessionID, types.EnemyDamageTaken, target) end
+    local mine = Find(Sources(sessionID, types.DamageDone), IsMe)
+    if mine then Collect(raw.mine, sessionID, types.DamageDone, mine) end
+    local hurt = Find(Sources(sessionID, types.DamageTaken), IsMe)
+    if hurt then Collect(raw.taken, sessionID, types.DamageTaken, hurt) end
+end
+
+-- Reads one fight's damage from sessions `first`..`last`. Returns the meter
+-- data, or nil and "restricted" (try again), "empty", "unavailable", or "error".
+function addon.ReadMeterFight(first, last, enemy)
+    if not addon.MeterAvailable() then return nil, "unavailable" end
+    first = math.max(1, first or 1, (last or 0) - MAX_SESSIONS + 1)
+    local function Empty() return {found = false, total = 0, spells = {}} end
+    local raw = {onThem = Empty(), mine = Empty(), taken = Empty()}
+    local me = Call(UnitGUID, "player")
+    local ok, problem = pcall(function()
+        for id = first, last or 0 do ReadSession(id, enemy, me, raw) end
+    end)
+    if not ok then return nil, problem == RESTRICTED and "restricted" or "error" end
+    return addon.MeterFight(raw, enemy.name, (Call(UnitName, "player")))
+end
+
+local function Shown(value)
+    if value == nil then return "-" end
+    if not Readable(value) then return "<restricted>" end
+    return tostring(value)
+end
+
+-- Plain-text lines describing what the client's meter holds for one session.
+function addon.MeterDescribe(sessionID)
+    local lines = {}
+    local types = MeterTypes()
+    for _, label in ipairs({"DamageDone", "DamageTaken", "EnemyDamageTaken"}) do
+        local meterType = types[label]
+        local ok, session = pcall(C_DamageMeter.GetCombatSessionFromID, sessionID, meterType)
+        local sources = ok and type(session) == "table" and session.combatSources
+        if meterType == nil then
+            lines[#lines + 1] = label .. ": not on this client"
+        elseif type(sources) ~= "table" then
+            lines[#lines + 1] = label .. ": no data"
+        else
+            lines[#lines + 1] = label .. ": " .. #sources .. " sources"
+            for index = 1, math.min(5, #sources) do
+                local source = sources[index]
+                local isMe = Readable(source.isLocalPlayer) and source.isLocalPlayer == true
+                lines[#lines + 1] = "   " .. Shown(source.name) .. "  " .. Shown(source.totalAmount)
+                    .. (isMe and "  (you)" or "") .. "  " .. Shown(source.classFilename)
+                if index == 1 or isMe then
+                    local got, data = pcall(C_DamageMeter.GetCombatSessionSourceFromID, sessionID, meterType,
+                        source.sourceGUID, source.sourceCreatureID)
+                    local spells = got and type(data) == "table" and data.combatSpells
+                    for spellIndex = 1, math.min(4, type(spells) == "table" and #spells or 0) do
+                        local spell = spells[spellIndex]
+                        lines[#lines + 1] = "      " .. Shown(spell.spellID) .. "  " .. Shown(spell.totalAmount)
+                            .. "  from " .. Shown(spell.creatureName)
+                    end
+                end
+            end
+        end
+    end
+    return lines
+end

@@ -454,6 +454,64 @@ clear.scripts.OnClick(clear)
 assert(next(db.zones) == nil, "Shift-click twice clears every zone")
 shift = false
 
+-- 8b. The client's damage meter fills in a fight's damage once combat is over.
+assert(not addon.MeterAvailable(), "No meter in the earlier scenarios")
+Enum.DamageMeterType = {DamageDone = 0, DamageTaken = 7, EnemyDamageTaken = 10}
+local meterSessions, meterData, meterSpells = {{sessionID = 3}}, {}, {}
+C_DamageMeter = {
+    GetAvailableCombatSessions = function() return meterSessions end,
+    GetCombatSessionFromID = function(id, meterType) return meterData[id .. ":" .. meterType] end,
+    GetCombatSessionSourceFromID = function(id, meterType, guid)
+        return meterSpells[id .. ":" .. meterType .. ":" .. tostring(guid)]
+    end,
+}
+spellNames[6603] = "Auto Attack"
+assert(addon.MeterAvailable())
+zone = "Duskwood"
+Fire("ZONE_CHANGED_NEW_AREA")
+playerState.combat = true
+units.target = Rogue()
+Fire("PLAYER_REGEN_DISABLED")
+meterSessions[2] = {sessionID = 4}
+Fire("UNIT_SPELLCAST_SUCCEEDED", "target", "cast-m1", 1752)
+assert(addon.tracker:Get("Stabby"))
+-- During combat the meter's values are restricted.
+meterData["4:10"] = {combatSources = {{name = secret, sourceGUID = secret, totalAmount = secret}}}
+Tick(5)
+playerState.dead = true
+Fire("PLAYER_DEAD")
+local meterFight = db.zones.Duskwood.players.Stabby.encounters[1]
+assert(meterFight.outcome == "loss" and meterFight.meter == nil)
+playerState.combat, playerState.dead = false, false
+Fire("PLAYER_REGEN_ENABLED")
+Tick(1)
+Tick(1)
+assert(meterFight.meter == nil, "Restricted values are not read; the read is tried again")
+-- After combat the meter can be read.
+meterData["4:10"] = {combatSources = {{name = "Ogre", sourceGUID = "Creature-5", totalAmount = 900},
+    {name = "Stabby", sourceGUID = "Player-1", totalAmount = 1300}}}
+meterSpells["4:10:Player-1"] = {combatSpells = {{spellID = 116, totalAmount = 1000, creatureName = "Me"},
+    {spellID = 6603, totalAmount = 300, creatureName = "Me"}}}
+meterData["4:0"] = {combatSources = {{name = "Me", sourceGUID = "Player-0", totalAmount = 2200, isLocalPlayer = true}}}
+meterData["4:7"] = {combatSources = {{name = "Me", sourceGUID = "Player-0", totalAmount = 1500, isLocalPlayer = true}}}
+meterSpells["4:7:Player-0"] = {combatSpells = {{spellID = 1752, totalAmount = 700, creatureName = "Stabby"},
+    {spellID = 6603, totalAmount = 500, creatureName = "Ogre"}, {spellID = 6603, totalAmount = 300, creatureName = "Stabby"}}}
+messages = {}
+SlashCmdList.FOREVERHITLIST("meter")
+assert(Find("newest fight session 4") and Find("fights waiting for its data: 1"))
+assert(Find("EnemyDamageTaken: 2 sources") and Find("Stabby  1300") and Find("Me  2200  %(you%)"))
+Tick(1)
+assert(meterFight.meter and meterFight.meter.done.source == "them", "Damage on them comes from the meter")
+assert(meterFight.damageDone == 1300 and meterFight.damageTaken == 1000, "Only their hits on you count")
+local meterParse = addon.BuildParse(meterFight)
+assert(meterParse.done.rows[1].name == "Frostbolt" and meterParse.done.rows[1].amount == 1000)
+assert(meterParse.taken.rows[1].name == "Sinister Strike" and meterParse.taken.rows[2].amount == 300)
+messages = {}
+SlashCmdList.FOREVERHITLIST("meter")
+assert(Find("fights waiting for its data: 0"))
+units = {}
+C_DamageMeter, Enum.DamageMeterType = nil, nil
+
 -- 9. Slash commands.
 SlashCmdList.FOREVERHITLIST("")
 assert(not addon.window.shown and db.window.hidden)

@@ -8,7 +8,7 @@
   dealt, and spells cast by both sides. Hover a row for details.
 - Click a player to open a fight window: their fights on the left, and the
   chosen fight's damage meter on the right (damage per attack and DPS, dealt
-  and taken).
+  and taken), read from the client's own damage meter after the fight.
 - Shows players' first name and surname together where the client provides
   the surname.
 - Warns in chat, with a sound, when a player who has beaten you is near.

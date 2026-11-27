@@ -43,4 +43,21 @@ assert(addon.ReadSurname("target", "Third", "Third") == nil, "Failing or missing
 local sources = addon.NameSources("target")
 assert(#sources == 2 and sources[1][1] == "tooltip data" and sources[1][2] == nil)
 
+-- The client's damage meter, when the client has one.
+assert(not addon.MeterAvailable() and addon.LatestMeterSession() == 0)
+assert(select(2, addon.ReadMeterFight(1, 1, {name = "X"})) == "unavailable")
+Enum = {DamageMeterType = {DamageDone = 0, DamageTaken = 7}}
+local asked = {}
+C_DamageMeter = {
+    GetAvailableCombatSessions = function() return {{sessionID = 2}, {sessionID = secret}, {sessionID = 9}} end,
+    GetCombatSessionFromID = function(id) asked[#asked + 1] = id end,
+    GetCombatSessionSourceFromID = function() end,
+}
+assert(addon.MeterAvailable() and addon.LatestMeterSession() == 9, "Restricted session IDs are skipped")
+addon.MeterFight = function() return nil, "empty" end
+assert(select(2, addon.ReadMeterFight(1, 9, {name = "X"})) == "empty")
+assert(asked[1] == 4 and asked[#asked] == 9, "At most six sessions are read per fight")
+C_DamageMeter.GetCombatSessionFromID = function() error("blocked") end
+assert(select(2, addon.ReadMeterFight(9, 9, {name = "X"})) == "error")
+
 print("units tests passed")

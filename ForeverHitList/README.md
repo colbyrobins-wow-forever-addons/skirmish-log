@@ -47,6 +47,7 @@ shows up you get a warning.
 | `/fhl sound on\|off` | Turn the warning sound on or off |
 | `/fhl status` | Show what this client lets the addon see |
 | `/fhl name` | Check where your target's full name (with surname) can be read |
+| `/fhl meter` | Show what the client's damage meter recorded for the last fight |
 
 ## How fights are detected
 
@@ -65,10 +66,17 @@ Because of that:
 - If a monster is attacking you, a player's plain melee hits do not start a
   fight; their first spell at you does.
 
-- **Damage taken** counts every hit on you during the fight, including from
-  monsters. **Damage dealt** counts every hit on them, including from others.
+- **Damage comes from the client's own damage meter** (the one Details uses
+  on Forever) when it has the fight. It can be read only after combat, so the
+  bars fill in a second or two after the fight ends. **Damage dealt** is the
+  damage that player took, by your spells; **damage taken** is their hits on
+  you. If the meter does not list them, dealt shows all your damage that
+  fight and taken shows every hit on you.
+- Without the meter's data, the addon falls back to the hits it saw itself:
+  **damage taken** counts every hit on you, including from monsters, and
+  **damage dealt** every hit on them, including from others.
 - **Spells** come from casts the client reports for that player's unit.
-- **Damage by spell is an estimate**: each hit goes to that side's cast up to a
+- In that fallback, **damage by spell is an estimate**: each hit goes to that side's cast up to a
   second before it. Hits with no cast nearby show as **Melee / other** or
   **Auto attack / other**.
 - An enemy who dies out of sight (no nameplate or target) ends as a draw.

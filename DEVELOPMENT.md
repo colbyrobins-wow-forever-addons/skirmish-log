@@ -26,6 +26,36 @@ kit does not exist yet; create it during the first release preparation.
 CurseForge upload needs `## X-Curse-Project-ID` in the TOC and the
 `CF_API_TOKEN` repository secret; neither is set up.
 
+## 2026-11-27: Damage from the client's damage meter
+
+- In game (user report): no damage dealt or taken was recorded at all. Likely
+  cause (unconfirmed): `UNIT_COMBAT` amounts are restricted during combat, and
+  restricted values are skipped.
+- Research: the Details build installed for Forever (interface 120105)
+  switches to `core/parser_nocleu1.lua` without a combat log and reads the
+  client's `C_DamageMeter`. Its saved data on this account lists sessions from
+  07:15 today, one per fight, so the meter works on Forever. Details waits
+  after combat until the values are no longer restricted, then reads
+  sessions by ID: `GetCombatSessionFromID(id, type).combatSources` (name,
+  sourceGUID, totalAmount, isLocalPlayer, classFilename) and
+  `GetCombatSessionSourceFromID(id, type, guid, creatureID).combatSpells`
+  (spellID, totalAmount, creatureName).
+- Now: a fight remembers the newest meter session when it starts. When it is
+  saved, sessions from then to the newest one (at most six) are read once a
+  second after combat, for up to 60 s, and the result is saved as
+  `encounter.meter`, replacing the estimate for that side. Damage dealt is
+  that player's entry in `EnemyDamageTaken` (your spells only when the meter
+  names the caster), else your `DamageDone`. Damage taken is your
+  `DamageTaken` spells whose `creatureName` is that player, else all of it.
+- `/fhl meter` lists the newest session's sources and top spells for
+  `DamageDone`, `DamageTaken`, and `EnemyDamageTaken`; `/fhl status` says
+  whether the meter exists.
+- Local: checks pass (six suites; stubbed meter, including restricted values
+  during combat). `/reload` loads it (no new files). In game, pending: whether
+  enemy players appear in `EnemyDamageTaken`, what `creatureName` holds, and
+  whether the session at fight start is the right one. Fights saved before
+  this have no meter data.
+
 ## 2026-11-27: Fight view is the damage meter only
 
 - User asked that clicking a fight show damage like a damage meter and

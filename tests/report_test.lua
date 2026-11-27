@@ -108,4 +108,32 @@ assert(strike.owner == "theirs")
 local empty = Joined(addon.EncounterParseLines({duration = 5}))
 assert(select(2, empty:gsub("No damage recorded", "")) == 2)
 
+-- The client's damage meter.
+assert(addon.MeterNameMatches("Stabby", "Stabby") and addon.MeterNameMatches("Stabby Brood", "Stabby"))
+assert(addon.MeterNameMatches("Stabby-Realm", "Stabby") and not addon.MeterNameMatches("Stabbyx", "Stabby"))
+assert(not addon.MeterNameMatches(nil, "Stabby") and not addon.MeterNameMatches("Stabby", nil))
+local function Raw(found, total, spells) return {found = found, total = total, spells = spells or {}} end
+-- Not found on them: your own damage; no hits from them: every source.
+local fallback = addon.MeterFight({onThem = Raw(false, 0), mine = Raw(true, 500, {{name = "Fireball", amount = 500}}),
+    taken = Raw(true, 400, {{name = "Bite", amount = 400, from = "Wolf"}})}, "Stabby", "Me")
+assert(fallback.done.source == "you" and fallback.done.total == 500 and fallback.done.spells[1].name == "Fireball")
+assert(fallback.taken.source == "all" and fallback.taken.total == 400)
+-- On them, only your spells when the meter says who cast them.
+local shared = addon.MeterFight({onThem = Raw(true, 900, {{name = "Fireball", amount = 600, from = "Me"},
+    {name = "Fireball", amount = 100, from = "Me"}, {name = "Smite", amount = 200, from = "Helper"}}),
+    mine = Raw(false, 0), taken = Raw(false, 0)}, "Stabby", "Me")
+assert(#shared.done.spells == 1 and shared.done.spells[1].amount == 700 and shared.done.total == 900)
+assert(shared.taken == nil)
+local nothing, why = addon.MeterFight({onThem = Raw(false, 0), mine = Raw(false, 0), taken = Raw(false, 0)}, "S", "Me")
+assert(nothing == nil and why == "empty")
+-- Meter data replaces the estimate for that side only.
+local metered = {duration = 10, damageDone = 900, events = {{kind = "hitme", amount = 50, t = 1}},
+    meter = {done = shared.done}}
+local meteredParse = addon.BuildParse(metered)
+assert(meteredParse.done.total == 900 and meteredParse.done.dps == 90 and not meteredParse.done.estimated)
+assert(meteredParse.done.rows[1].percent > 77 and meteredParse.done.rows[1].percent < 78)
+assert(meteredParse.taken.rows[1].name == "Melee / other", "The other side keeps the estimate")
+local meteredLines = addon.EncounterParseLines(metered)
+assert(meteredLines[2].kind == "bar" and meteredLines[2].tooltip[1]:find("client's damage meter"))
+
 print("report tests passed")

@@ -110,14 +110,89 @@ local function BuildSide(encounter, hitKind, castKind, fallback, totalField)
     return {total = total, dps = total / duration, rows = list, estimated = estimated}
 end
 
+-- Client damage meter ------------------------------------------------------
+
+-- Whether a name from the meter ("Stabby", "Stabby Brood", "Stabby-Realm")
+-- is the player named `name`.
+function addon.MeterNameMatches(text, name)
+    if type(text) ~= "string" or type(name) ~= "string" or name == "" then return false end
+    if text:sub(1, #name) ~= name then return false end
+    local after = text:sub(#name + 1, #name + 1)
+    return after == "" or after == " " or after == "-"
+end
+
+local function Collapse(spells, keep)
+    local byName, list, sum = {}, {}, 0
+    for _, spell in ipairs(spells) do
+        local amount = type(spell.amount) == "number" and spell.amount or 0
+        if amount > 0 and (keep == nil or keep(spell)) then
+            local row = byName[spell.name]
+            if not row then
+                row = {name = spell.name, amount = 0}
+                byName[spell.name] = row
+                list[#list + 1] = row
+            end
+            row.amount = row.amount + amount
+            sum = sum + amount
+        end
+    end
+    return list, sum
+end
+
+-- Turns what was read from the client's meter into the saved form:
+-- done = damage on that player (else all your damage), taken = damage on you
+-- from that player (else from every source). Returns nil, "empty" if neither.
+function addon.MeterFight(raw, enemyName, myName)
+    local meter = {}
+    if raw.onThem.found then
+        local function Mine(spell) return addon.MeterNameMatches(spell.from, myName) end
+        local spells = Collapse(raw.onThem.spells, Mine)
+        if #spells == 0 then spells = Collapse(raw.onThem.spells) end
+        meter.done = {total = raw.onThem.total, spells = spells, source = "them"}
+    elseif raw.mine.found then
+        meter.done = {total = raw.mine.total, spells = (Collapse(raw.mine.spells)), source = "you"}
+    end
+    if raw.taken.found then
+        local function Theirs(spell) return addon.MeterNameMatches(spell.from, enemyName) end
+        local spells, sum = Collapse(raw.taken.spells, Theirs)
+        if #spells > 0 then
+            meter.taken = {total = sum, spells = spells, source = "them"}
+        else
+            meter.taken = {total = raw.taken.total, spells = (Collapse(raw.taken.spells)), source = "all"}
+        end
+    end
+    if not (meter.done or meter.taken) then return nil, "empty" end
+    return meter
+end
+
+local function MeterSide(encounter, data)
+    local list = {}
+    for _, spell in ipairs(data.spells or {}) do
+        list[#list + 1] = {name = spell.name, amount = spell.amount, meter = true}
+    end
+    local total = math.max(Number(data.total), 0)
+    table.sort(list, function(a, b)
+        if a.amount ~= b.amount then return a.amount > b.amount end
+        return a.name < b.name
+    end)
+    for _, row in ipairs(list) do row.percent = total > 0 and row.amount / total * 100 or 0 end
+    local duration = math.max(1, Number(encounter.duration))
+    return {total = total, dps = total / duration, rows = list, estimated = false, source = data.source}
+end
+
+-- Uses the client's meter for a side when it was read, else the estimate.
 function addon.BuildParse(encounter)
+    local meter = type(encounter.meter) == "table" and encounter.meter or {}
     return {
-        done = BuildSide(encounter, "hit", "mycast", "Auto attack / other", "damageDone"),
-        taken = BuildSide(encounter, "hitme", "cast", "Melee / other", "damageTaken"),
+        done = meter.done and MeterSide(encounter, meter.done)
+            or BuildSide(encounter, "hit", "mycast", "Auto attack / other", "damageDone"),
+        taken = meter.taken and MeterSide(encounter, meter.taken)
+            or BuildSide(encounter, "hitme", "cast", "Melee / other", "damageTaken"),
     }
 end
 
 local function BarTooltip(row)
+    if row.meter then return {"From the client's damage meter."} end
     if row.untracked then return {"Damage counted in the total but not in the saved timeline."} end
     local tooltip = {row.hits .. " hits, " .. row.crits .. " crits ("
         .. math.floor(row.crits / row.hits * 100 + 0.5) .. "%)"}
