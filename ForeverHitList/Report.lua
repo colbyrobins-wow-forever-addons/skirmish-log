@@ -1,6 +1,6 @@
--- Lines for the details panel: a player's fights, and one fight's combat data.
+-- Lines for the fight window: a player's fights, and one fight's damage bars.
 -- Each line is {text, right, kind, encounter}; kind is "header", "text", "dim",
--- or "spacer", and `encounter` makes the line open that fight. No client API use.
+-- "spacer", or "bar", and `encounter` makes the line open that fight. No client API use.
 local _, addon = ...
 
 addon.AVOID_TEXT = {
@@ -45,47 +45,6 @@ function addon.FightLines(player, selected)
         lines[#lines].selected = encounter == selected
     end
     return lines
-end
-
-local function Time(event)
-    if type(event.t) ~= "number" then return "" end
-    return string.format("%.1fs", event.t)
-end
-
-function addon.EventText(event, enemyName)
-    local kind = event.kind
-    if kind == "cast" then return "|cffff8080" .. enemyName .. "|r casts " .. (event.spell or "?") end
-    if kind == "mycast" then return "|cff80ccffYou|r cast " .. (event.spell or "?") end
-    local crit = event.crit and " |cffffd100crit|r" or ""
-    local source = event.spell and " (" .. event.spell .. ")" or ""
-    if kind == "hitme" then
-        return "|cff80ccffYou|r take |cffff6666" .. addon.FormatNumber(event.amount) .. "|r" .. crit .. source
-    end
-    if kind == "hit" then
-        return "|cffff8080" .. enemyName .. "|r takes |cff66ff66" .. addon.FormatNumber(event.amount) .. "|r"
-            .. crit .. source
-    end
-    local what = addon.AVOID_TEXT[event.what] or string.lower(tostring(event.what or "avoid"))
-    if kind == "avoidme" then return "Attack on |cff80ccffyou|r: " .. what end
-    if kind == "avoid" then return "Attack on |cffff8080" .. enemyName .. "|r: " .. what end
-    return tostring(kind)
-end
-
-local function DamageLines(lines, label, encounter, side)
-    local total = Number(encounter["damage" .. side])
-    Add(lines, label, addon.FormatNumber(total))
-    local hits = encounter["hits" .. side]
-    if type(hits) == "number" and hits > 0 then
-        Add(lines, "   " .. hits .. " hits, biggest " .. addon.FormatNumber(encounter["biggest" .. side])
-            .. ", " .. Number(encounter["crits" .. side]) .. " crits", nil, "dim")
-    end
-end
-
-local function SpellLines(lines, label, encounter, field)
-    Add(lines, label, nil, "header")
-    local spells = addon.TopSpells({encounter}, field, 50)
-    if #spells == 0 then Add(lines, "   None seen", nil, "dim") end
-    for _, spell in ipairs(spells) do Add(lines, "   " .. spell.name, "x" .. spell.count) end
 end
 
 -- Damage breakdown ("parse") --------------------------------------------------
@@ -184,64 +143,12 @@ local function SideLines(lines, label, side, owner)
     end
 end
 
-local function Header(lines, player, encounter)
-    Add(lines, addon.OutcomeText(encounter.outcome) .. " vs " .. addon.DisplayName(player),
-        date("%Y-%m-%d %H:%M", encounter.ended or 0), "header")
-end
-
-local function Link(lines, text, mode)
-    lines[#lines + 1] = {text = "|cff66ccff> " .. text .. "|r", kind = "text", mode = mode}
-end
-
--- Details-style bars: damage dealt and taken by spell, with DPS.
-function addon.EncounterParseLines(player, encounter, combatLog)
+-- Damage-meter view of one fight: damage dealt and taken, one bar per spell.
+function addon.EncounterParseLines(encounter)
     local lines = {}
     local parse = addon.BuildParse(encounter)
-    Header(lines, player, encounter)
-    Add(lines, addon.FormatDuration(encounter.duration) .. "   you " .. addon.FormatLevel(encounter.myLevel)
-        .. " vs " .. addon.FormatLevel(encounter.enemyLevel), nil, "dim")
-    Link(lines, "Timeline and casts", "timeline")
-    Spacer(lines)
     SideLines(lines, "Damage dealt", parse.done, "mine")
     Spacer(lines)
     SideLines(lines, "Damage taken", parse.taken, "theirs")
-    Spacer(lines)
-    if parse.done.estimated or parse.taken.estimated then
-        Add(lines, "Spells estimated: each hit goes to the cast just before it.", nil, "dim")
-    end
-    if not combatLog then
-        Add(lines, "Totals count every source during the fight.", nil, "dim")
-    end
-    return lines
-end
-
--- Combat data for one fight. `combatLog` tells whether damage is exact.
-function addon.EncounterDetailLines(player, encounter, combatLog)
-    local lines = {}
-    Header(lines, player, encounter)
-    Link(lines, "Damage breakdown", "parse")
-    Add(lines, "Length", addon.FormatDuration(encounter.duration))
-    Add(lines, "Levels", "you " .. addon.FormatLevel(encounter.myLevel)
-        .. ", them " .. addon.FormatLevel(encounter.enemyLevel))
-    DamageLines(lines, "Damage taken", encounter, "Taken")
-    DamageLines(lines, "Damage dealt", encounter, "Done")
-    if not combatLog then
-        Add(lines, "   Damage counts every source during the fight.", nil, "dim")
-    end
-    Spacer(lines)
-    SpellLines(lines, "Their spells", encounter, "spells")
-    SpellLines(lines, "Your spells", encounter, "mySpells")
-    Spacer(lines)
-    Add(lines, "Timeline", nil, "header")
-    local events = type(encounter.events) == "table" and encounter.events or {}
-    if #events == 0 then
-        Add(lines, "   Not recorded for this fight.", nil, "dim")
-    end
-    for _, event in ipairs(events) do
-        Add(lines, addon.EventText(event, addon.DisplayName(player)), Time(event))
-    end
-    if type(encounter.eventsDropped) == "number" and encounter.eventsDropped > 0 then
-        Add(lines, "   " .. encounter.eventsDropped .. " later events not kept.", nil, "dim")
-    end
     return lines
 end

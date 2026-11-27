@@ -383,21 +383,14 @@ local firstFight = listPane.lines[1]
 assert(firstFight.spec.encounter == westFight and firstFight.selectedTexture.shown, "Newest fight opens first")
 -- The main pane lists attacks with damage per attack, as class-colored bars.
 local parseText = PaneText(mainPane)
-assert(parseText:find("Won|r vs Stabby"))
 assert(parseText:find("Damage dealt | 250  %(") and parseText:find("Auto attack / other | 250  100.0%%"))
 local barLine = PaneLine(mainPane, function(spec) return spec.kind == "bar" end)
 assert(barLine and barLine.bar.shown and barLine.bar.width > 350)
 GameTooltip.lines = {}
 barLine.scripts.OnEnter(barLine)
 assert(table.concat(GameTooltip.lines, "\n"):find("1 hits, 1 crits"))
-local timelineLine = PaneLine(mainPane, function(spec) return spec.mode == "timeline" end)
-timelineLine.scripts.OnClick(timelineLine)
-local detailText = PaneText(mainPane)
-assert(detailText:find("Timeline"), "The link opens the timeline")
-assert(detailText:find("Damage dealt | 250") and detailText:find("1 hits, biggest 250, 1 crits"))
-assert(detailText:find("crit") and detailText:find(": dodge") and detailText:find(": parry"))
-firstFight.scripts.OnClick(firstFight)
-assert(PaneText(mainPane):find("Damage taken"), "Picking a fight shows its breakdown again")
+assert(mainPane.lines[1].spec.text == "Damage dealt", "The fight view starts with the damage meter")
+assert(not parseText:find("Won") and not parseText:find("Timeline"), "Nothing but damage in the fight view")
 
 -- With several fights, clicking one in the left pane opens it.
 addon.ShowPlayerDetail("Duskwood", "Stabby")
@@ -406,8 +399,8 @@ assert(#dusk >= 3 and listPane.lines[1].spec.encounter == dusk[1] and detail.rec
 local second = listPane.lines[2]
 second.scripts.OnClick(second)
 assert(second.selectedTexture.shown and not listPane.lines[1].selectedTexture.shown)
-local secondOutcome = addon.OUTCOME_TEXT[dusk[2].outcome]
-assert(PaneText(mainPane):find(secondOutcome .. "|r vs Stabby", 1, true))
+local secondDone = addon.FormatNumber(addon.BuildParse(dusk[2]).done.total)
+assert(mainPane.lines[1].spec.right:find(secondDone, 1, true), "The chosen fight's damage shows")
 detail.close.scripts.OnClick(detail.close)
 assert(not detail.shown)
 addon.rows[1].scripts.OnClick(addon.rows[1])

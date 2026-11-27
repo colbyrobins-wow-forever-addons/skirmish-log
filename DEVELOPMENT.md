@@ -26,6 +26,17 @@ kit does not exist yet; create it during the first release preparation.
 CurseForge upload needs `## X-Curse-Project-ID` in the TOC and the
 `CF_API_TOKEN` repository secret; neither is set up.
 
+## 2026-11-27: Fight view is the damage meter only
+
+- User asked that clicking a fight show damage like a damage meter and
+  nothing else. The main pane now shows only "Damage dealt" and "Damage taken"
+  (total and DPS) with one bar per attack. Removed: the outcome and date
+  heading, length and levels, the estimate notes, and the "Timeline and casts"
+  view with its link. The fight list on the left still shows date, outcome,
+  and length.
+- Timeline events are still saved; the bars are built from them.
+- Local: checks pass (six suites). `/reload` loads it. In game, pending.
+
 ## 2026-11-26: Zone menu
 
 - The zone name is now a button that opens a menu of zones with recorded

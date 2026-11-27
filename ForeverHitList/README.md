@@ -19,10 +19,10 @@ shows up you get a warning.
   with length, damage taken and dealt, and the spells they and you cast most.
 - **Click a player** to open their fight window in the middle of the screen.
   The left pane lists every saved fight, newest first; click one to open it.
-  The main pane lists that fight's attacks with the damage each did, as
-  class-colored bars with amount, share, and DPS for both sides. Hover a bar
-  for hits, crits, average, and biggest hit. **Timeline and casts** shows every
-  cast, hit, crit, dodge, parry, and miss in order. Drag the title bar to move
+  The main pane shows only that fight's damage, like a damage meter: damage
+  dealt and taken with DPS, and one class-colored bar per attack with its
+  amount and share. Hover a bar for hits, crits, average, and biggest hit.
+  Drag the title bar to move
   the window; `x` or Escape closes it.
 - **Rival warning**: when a player who has beaten you appears on a nameplate,
   your target, or under your mouse, a chat warning (and a raid-warning sound)
@@ -70,7 +70,7 @@ Because of that:
 - **Spells** come from casts the client reports for that player's unit.
 - **Damage by spell is an estimate**: each hit goes to that side's cast up to a
   second before it. Hits with no cast nearby show as **Melee / other** or
-  **Auto attack / other**. The panel marks the breakdown as estimated.
+  **Auto attack / other**.
 - An enemy who dies out of sight (no nameplate or target) ends as a draw.
 - Values the client keeps restricted are skipped, never guessed.
 

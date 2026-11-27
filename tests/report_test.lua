@@ -34,8 +34,6 @@ assert(addon.PlayerTitle({name = "Who"}) == "Who  ??")
 local named = {name = "Stabby", surname = "Brood", level = 32, class = "Rogue", wins = 0, losses = 0, draws = 0,
     encounters = {fight}}
 assert(addon.PlayerTitle(named) == "Stabby Brood  32  Rogue", "Both names show")
-local namedText = Joined(addon.EncounterDetailLines(named, fight, false))
-assert(namedText:find("Lost|r vs Stabby Brood", 1, true) and namedText:find("Stabby Brood|r casts Cheap Shot", 1, true))
 
 assert(addon.RecordText(player) == "Record 1-1, 2 draws   W/L 1.0")
 assert(addon.RecordText({wins = 2, losses = 0, draws = 0}) == "Record 2-0   W/L 2.0")
@@ -48,26 +46,6 @@ assert(list[1].text:find("Lost") and list[1].right == "14s" and not list[1].sele
 assert(list[2].text:find("Won") and list[2].right == "1m 10s" and list[2].selected)
 local none = addon.FightLines({name = "X", wins = 0, losses = 0, draws = 0, encounters = {}})
 assert(#none == 1 and none[1].text:find("No fights") and not none[1].encounter)
-
--- One fight's combat data.
-local detail = Joined(addon.EncounterDetailLines(player, fight, false))
-assert(detail:find("Lost|r vs Stabby"))
-assert(detail:find("Length | 14s") and detail:find("Levels | you 30, them 32"))
-assert(detail:find("Damage taken | 1.5k") and detail:find("6 hits, biggest 410, 2 crits"))
-assert(detail:find("Damage dealt | 640") and detail:find("3 hits, biggest 300, 0 crits"))
-assert(detail:find("every source"), "Without a combat log the damage note is shown")
-assert(detail:find("Sinister Strike | x3") and detail:find("Kick | x1") and detail:find("Frostbolt | x2"))
-assert(detail:find("casts Cheap Shot | 0.0s") and detail:find("take |cffff6666410|r |cffffd100crit"))
-assert(detail:find("Attack on |cff80ccffyou|r: dodge | 1.2s") and detail:find(": parry | 3.0s"))
-assert(detail:find("takes |cff66ff66300") and detail:find("You|r cast Frostbolt | 2.0s"))
-assert(detail:find("4 later events not kept"))
-assert(not Joined(addon.EncounterDetailLines(player, fight, true)):find("every source"))
-
--- Fights saved before details existed still show their totals.
-local old = Joined(addon.EncounterDetailLines(player, older, false))
-assert(old:find("Won|r vs Stabby") and old:find("Damage dealt | 2.0k") and not old:find("hits, biggest"))
-assert(old:find("Levels | you ??, them ??", 1, true) and old:find("Not recorded for this fight"))
-assert(select(2, old:gsub("None seen", "")) == 2)
 
 -- Damage breakdown: hits go to the nearest cast just before (or same moment).
 local parseFight = {outcome = "win", ended = 1700000000, duration = 10, damageDone = 1000, damageTaken = 900,
@@ -107,28 +85,27 @@ assert(#exact.done.rows == 0 and exact.done.total == 0)
 local oldParse = addon.BuildParse(older)
 assert(oldParse.done.rows[1].name == "No breakdown saved" and oldParse.done.rows[1].amount == 2000)
 
-local parseLines = addon.EncounterParseLines(player, parseFight, false)
+-- The fight view is the damage meter and nothing else.
+local parseLines = addon.EncounterParseLines(parseFight)
 local parseText = Joined(parseLines)
-assert(parseText:find("Damage dealt | 1.0k  %(100 DPS%)") and parseText:find("Damage taken | 900  %(90 DPS%)"))
-assert(parseText:find("Spells estimated") and parseText:find("every source"))
-local frost, link
+assert(parseLines[1].text == "Damage dealt" and parseLines[1].right == "1.0k  (100 DPS)")
+assert(parseText:find("Damage taken | 900  %(90 DPS%)"))
+for _, line in ipairs(parseLines) do
+    assert(line.kind == "bar" or line.kind == "header" or line.kind == "spacer", "Only bars: " .. line.text)
+end
+local frost
 for _, line in ipairs(parseLines) do
     if line.text == "Frostbolt" then frost = line end
-    if line.mode then link = line end
 end
 assert(frost.kind == "bar" and frost.owner == "mine" and frost.fraction == 1 and frost.right == "400  40.0%")
 assert(frost.tooltip[1] == "1 hits, 1 crits (100%)" and frost.tooltip[2] == "Average 400, biggest 400")
-assert(link.mode == "timeline")
 local blast
 for _, line in ipairs(parseLines) do if line.text == "Fire Blast" then blast = line end end
 assert(blast.fraction == 0.5)
 local strike
 for _, line in ipairs(parseLines) do if line.text == "Sinister Strike" then strike = line end end
 assert(strike.owner == "theirs")
-local timelineLink
-for _, line in ipairs(addon.EncounterDetailLines(player, fight, false)) do
-    if line.mode then timelineLink = line end
-end
-assert(timelineLink.mode == "parse", "The timeline links back to the breakdown")
+local empty = Joined(addon.EncounterParseLines({duration = 5}))
+assert(select(2, empty:gsub("No damage recorded", "")) == 2)
 
 print("report tests passed")

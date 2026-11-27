@@ -12,7 +12,7 @@ local COLORS = {header = {1, 0.82, 0}, text = {1, 1, 1}, dim = {0.6, 0.6, 0.6}, 
 
 local window
 local panes = {}
-local state = {mode = "parse"}
+local state = {}
 addon.detail, addon.detailPanes = state, panes
 
 local function CurrentPlayer()
@@ -37,14 +37,8 @@ end
 
 local function LineClicked(line)
     local spec = line.spec
-    if not spec then return end
-    if spec.encounter then
-        state.encounter, state.mode, panes.main.offset = spec.encounter, "parse", 0
-    elseif spec.mode then
-        state.mode, panes.main.offset = spec.mode, 0
-    else
-        return
-    end
+    if not spec or not spec.encounter then return end
+    state.encounter, panes.main.offset = spec.encounter, 0
     addon.RenderDetail()
 end
 
@@ -104,7 +98,7 @@ local function RenderPane(pane, specs, barColors)
                 line.left:SetTextColor(color[1], color[2], color[3])
                 line.right:SetText(spec.right or "")
                 line.right:SetTextColor(color[1], color[2], color[3])
-                line.highlight:SetShown(spec.encounter ~= nil or spec.mode ~= nil or spec.tooltip ~= nil)
+                line.highlight:SetShown(spec.encounter ~= nil or spec.tooltip ~= nil)
                 line.selectedTexture:SetShown(spec.selected == true)
                 if spec.kind == "bar" then
                     local bar = barColors[spec.owner] or barColors.theirs
@@ -138,10 +132,8 @@ function addon.RenderDetail()
     local main
     if not encounter then
         main = {{text = "No fights saved with this player.", kind = "dim"}}
-    elseif state.mode == "timeline" then
-        main = addon.EncounterDetailLines(player, encounter, addon.combatLog)
     else
-        main = addon.EncounterParseLines(player, encounter, addon.combatLog)
+        main = addon.EncounterParseLines(encounter)
     end
     local _, myClass = addon.Call(UnitClass, "player")
     local barColors = {mine = {addon.ClassColor(myClass)}, theirs = {r, g, b}}
@@ -222,7 +214,7 @@ end
 function addon.ShowPlayerDetail(zone, key)
     if not window then CreateWindow() end
     if state.zone ~= zone or state.key ~= key then
-        state.zone, state.key, state.encounter, state.mode = zone, key, nil, "parse"
+        state.zone, state.key, state.encounter = zone, key, nil
         panes.list.offset, panes.main.offset = 0, 0
     end
     window:Show()
