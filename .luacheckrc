@@ -2,7 +2,7 @@
 std = "lua51"
 max_line_length = false
 ignore = { "212/self", "431" }
-globals = { "ForeverHitListDB", "SLASH_FOREVERHITLIST1", "SLASH_FOREVERHITLIST2", "SlashCmdList" }
+globals = { "ForeverHitListDB", "SLASH_FOREVERHITLIST1", "SLASH_FOREVERHITLIST2", "SLASH_FOREVERHITLIST3", "SlashCmdList" }
 read_globals = {
     "CreateFrame", "UIParent", "GameTooltip", "DEFAULT_CHAT_FRAME", "BackdropTemplateMixin",
     "issecretvalue", "time", "date", "GetTime", "IsShiftKeyDown", "PlaySound", "SOUNDKIT",

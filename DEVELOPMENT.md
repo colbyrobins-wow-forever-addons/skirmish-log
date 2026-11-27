@@ -1,6 +1,6 @@
 # Development and release workflow
 
-Forever Hit List records fights with enemy players per zone. Features and fixes
+Skirmish Log (folder and code name `ForeverHitList`) records fights with enemy players per zone. Features and fixes
 are tested in game before a release version is established. The TOC stays at
 `0.1.0` (not yet released) throughout development.
 
@@ -25,6 +25,17 @@ Follow the release gate in `../WOW-ADDON-PRACTICES.md`. The `release/` upload
 kit does not exist yet; create it during the first release preparation.
 CurseForge upload needs `## X-Curse-Project-ID` in the TOC and the
 `CF_API_TOKEN` repository secret; neither is set up.
+
+## 2026-11-27: Renamed to Skirmish Log
+
+- In game (user): damage from the client's meter works.
+- User chose the name "Skirmish Log". Display rename only: TOC title, window
+  title, chat prefix, docs, and a new `/skirmish` command. Kept on purpose:
+  folder and TOC file `ForeverHitList`, saved variable `ForeverHitListDB`,
+  `/fhl` and `/hitlist`, and the junction, so records and the test link are
+  untouched. A full rename needs a saved-data migration and a new junction.
+- Local: checks pass. TOC title changed: restart the client to see the new
+  name in the AddOns list; `/reload` updates the window and chat.
 
 ## 2026-11-27: Damage from the client's damage meter
 

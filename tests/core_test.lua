@@ -128,7 +128,8 @@ Fire("ADDON_LOADED", "Other")
 assert(addon.db == nil, "Other addons' load events are ignored")
 Fire("ADDON_LOADED", "ForeverHitList")
 local db = ForeverHitListDB
-assert(db and addon.db == db and SlashCmdList.FOREVERHITLIST and SLASH_FOREVERHITLIST1 == "/fhl")
+assert(db and addon.db == db and SlashCmdList.FOREVERHITLIST and SLASH_FOREVERHITLIST1 == "/fhl"
+    and SLASH_FOREVERHITLIST3 == "/skirmish")
 assert(events.events.UNIT_COMBAT and events.events.PLAYER_DEAD and events.events.NAME_PLATE_UNIT_ADDED)
 assert(addon.combatLog == false and not events.events.COMBAT_LOG_EVENT_UNFILTERED,
     "No combat log on this client; the unit-event path is used")

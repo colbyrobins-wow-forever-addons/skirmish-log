@@ -1,4 +1,4 @@
--- The Hit List window: one row per enemy player in the viewed zone.
+-- The Skirmish Log window: one row per enemy player in the viewed zone.
 local _, addon = ...
 
 local ROW_HEIGHT = 18
@@ -388,7 +388,7 @@ function addon.CreateWindow(savedDB)
     titleBackground:SetColorTexture(0.35, 0.05, 0.05, 0.9)
     local label = title:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     label:SetPoint("LEFT", 6, 0)
-    label:SetText("Hit List")
+    label:SetText("Skirmish Log")
 
     local close = FlatButton(title, "x", 16, "Hide the window (/fhl to show)", function()
         addon.SetShown(false)

@@ -36,7 +36,7 @@ local Call, Readable = addon.Call, addon.Readable
 
 local function Message(text)
     if DEFAULT_CHAT_FRAME then
-        DEFAULT_CHAT_FRAME:AddMessage("|cffff5555Hit List|r: " .. text)
+        DEFAULT_CHAT_FRAME:AddMessage("|cffff5555Skirmish Log|r: " .. text)
     end
 end
 addon.Message = Message
@@ -486,6 +486,7 @@ local function Initialize()
     HookTooltip()
     SLASH_FOREVERHITLIST1 = "/fhl"
     SLASH_FOREVERHITLIST2 = "/hitlist"
+    SLASH_FOREVERHITLIST3 = "/skirmish"
     SlashCmdList.FOREVERHITLIST = addon.SlashCommand
 end
 

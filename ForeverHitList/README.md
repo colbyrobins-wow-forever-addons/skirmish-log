@@ -1,4 +1,4 @@
-# Forever Hit List
+# Skirmish Log
 
 A small meter-style window that remembers every enemy player you fight, zone by
 zone. Win or lose, the fight is saved, and the next time someone who beat you
@@ -40,7 +40,7 @@ shows up you get a warning.
 
 | Command | What it does |
 | --- | --- |
-| `/fhl` or `/hitlist` | Show or hide the window |
+| `/fhl`, `/skirmish`, or `/hitlist` | Show or hide the window |
 | `/fhl lock`, `/fhl unlock` | Lock the window's position and size |
 | `/fhl reset` | Put the window back in the middle at its default size |
 | `/fhl alerts on\|off` | Turn the rival warning on or off |

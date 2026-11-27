@@ -1,6 +1,6 @@
-# Forever Hit List
+# Skirmish Log
 
-Forever Hit List for WoW Forever: a small meter-style window that records every
+Skirmish Log for WoW Forever: a small meter-style window that records every
 enemy player you fight in each zone (name, class, level, win/loss record, damage,
 and spells) and warns you when someone who beat you is near.
 
