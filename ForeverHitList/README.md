@@ -69,8 +69,9 @@ Because of that:
 - **Damage comes from the client's own damage meter** (the one Details uses
   on Forever) when it has the fight. It can be read only after combat, so the
   bars fill in a second or two after the fight ends. **Damage dealt** is the
-  damage that player took, by your spells; **damage taken** is their hits on
-  you. Damage to or from anyone else, such as a nearby NPC, is left out; if
+  damage that player took from you; it is split by spell when your attacks
+  can be tied to them (otherwise one **Your attacks** bar). **Damage taken**
+  is their hits on you. Damage to or from anyone else, such as a nearby NPC, is left out; if
   the meter has nothing between you and them, that side stays empty.
 - Fights with no meter data (saved before it was used, or on a client without
   it) show the hits the addon saw itself:

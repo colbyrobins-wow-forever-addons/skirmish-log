@@ -113,25 +113,44 @@ assert(addon.MeterNameMatches("Stabby", "Stabby") and addon.MeterNameMatches("St
 assert(addon.MeterNameMatches("Stabby-Realm", "Stabby") and not addon.MeterNameMatches("Stabbyx", "Stabby"))
 assert(not addon.MeterNameMatches(nil, "Stabby") and not addon.MeterNameMatches("Stabby", nil))
 local function Raw(found, total, spells) return {found = found, total = total, spells = spells or {}} end
--- Damage to or from a nearby NPC is never counted.
-local npc = addon.MeterFight({onThem = Raw(true, 300, {{name = "Fireball", amount = 300, from = "Me"}}),
-    taken = Raw(true, 1100, {{name = "Bite", amount = 400, from = "Wolf"},
-        {name = "Sinister Strike", amount = 700, from = "Stabby Brood"}})}, "Stabby", "Me")
-assert(npc.done.total == 300 and npc.taken.total == 700 and #npc.taken.spells == 1)
-local onlyNpc, onlyWhy = addon.MeterFight({onThem = Raw(false, 0),
-    taken = Raw(true, 400, {{name = "Bite", amount = 400, from = "Wolf"}})}, "Stabby", "Me")
+-- The enemy's damage taken is split by attacker (spell 0); `unit` names who.
+local function OnThem(entries)
+    local spells, total = {}, 0
+    for _, entry in ipairs(entries) do
+        spells[#spells + 1] = {name = "Other", amount = entry[2], unit = entry[1]}
+        total = total + entry[2]
+    end
+    return Raw(true, total, spells)
+end
+-- You also hit a nearby NPC: your total on them comes from their entry, and
+-- your spells cannot be tied to them, so one bar; their hits on you only.
+local npc = addon.MeterFight({onThem = OnThem({{"Me", 300}, {"Guard", 50}}),
+    mine = Raw(true, 900, {{name = "Fireball", amount = 900}}),
+    taken = Raw(true, 1100, {{name = "Bite", amount = 400, unit = "Wolf"},
+        {name = "Sinister Strike", amount = 700, unit = "Stabby Brood"}})}, "Stabby", "Me")
+assert(npc.done.total == 300 and #npc.done.spells == 1 and npc.done.spells[1].name == "Your attacks")
+assert(npc.taken.total == 700 and #npc.taken.spells == 1 and npc.taken.spells[1].name == "Sinister Strike")
+-- All your damage went to them: your spells are the breakdown.
+local solo = addon.MeterFight({onThem = OnThem({{"Me", 1000}}),
+    mine = Raw(true, 1000, {{name = "Frostbolt", amount = 700}, {name = "Fire Blast", amount = 300}}),
+    taken = Raw(false, 0)}, "Stabby", "Me")
+assert(solo.done.total == 1000 and #solo.done.spells == 2 and solo.done.spells[1].name == "Frostbolt")
+assert(solo.taken == nil)
+-- Your spells name their target: only those on them.
+local split = addon.MeterFight({onThem = OnThem({{"Me", 400}}),
+    mine = Raw(true, 900, {{name = "Frostbolt", amount = 400, unit = "Stabby"}, {name = "Frostbolt", amount = 500, unit = "Ogre"}}),
+    taken = Raw(false, 0)}, "Stabby", "Me")
+assert(#split.done.spells == 1 and split.done.spells[1].amount == 400)
+-- Only others hit them, and only an NPC hit you: nothing between you two.
+local onlyNpc, onlyWhy = addon.MeterFight({onThem = OnThem({{"Guard", 500}}), mine = Raw(false, 0),
+    taken = Raw(true, 400, {{name = "Bite", amount = 400, unit = "Wolf"}})}, "Stabby", "Me")
 assert(onlyNpc == nil and onlyWhy == "empty", "No fallback to all damage")
--- On them, only your spells when the meter says who cast them.
-local shared = addon.MeterFight({onThem = Raw(true, 900, {{name = "Fireball", amount = 600, from = "Me"},
-    {name = "Fireball", amount = 100, from = "Me"}, {name = "Smite", amount = 200, from = "Helper"}}),
+local unnamed = addon.MeterFight({onThem = Raw(true, 500, {{name = "Other", amount = 500}}), mine = Raw(false, 0),
     taken = Raw(false, 0)}, "Stabby", "Me")
-assert(#shared.done.spells == 1 and shared.done.spells[1].amount == 700 and shared.done.total == 700)
-assert(shared.taken == nil)
-local unnamed = addon.MeterFight({onThem = Raw(true, 500, {{name = "Fireball", amount = 500}}),
-    taken = Raw(false, 0)}, "Stabby", "Me")
-assert(unnamed.done.total == 500, "Without caster names, all damage on that player counts")
-local nothing, why = addon.MeterFight({onThem = Raw(false, 0), taken = Raw(false, 0)}, "S", "Me")
+assert(unnamed.done.total == 500, "Without attacker names, all damage on that player counts")
+local nothing, why = addon.MeterFight({onThem = Raw(false, 0), mine = Raw(false, 0), taken = Raw(false, 0)}, "S", "Me")
 assert(nothing == nil and why == "empty")
+local shared = {done = {total = 700, spells = {{name = "Fireball", amount = 700}}}}
 -- Meter data replaces the estimate for that side only.
 local metered = {duration = 10, damageDone = 900, events = {{kind = "hitme", amount = 50, t = 1}},
     meter = {done = shared.done}}

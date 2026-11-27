@@ -26,6 +26,27 @@ kit does not exist yet; create it during the first release preparation.
 CurseForge upload needs `## X-Curse-Project-ID` in the TOC and the
 `CF_API_TOKEN` repository secret; neither is set up.
 
+## 2026-11-27: Fix meter fields (no damage taken, "Spell 0")
+
+- In game (user report): a fight saved no damage taken, and damage dealt
+  showed one bar "Spell 0".
+- Cause, from Details (`parser_nocleu1.lua`): `creatureName` on a meter spell
+  names a pet or guardian, not the attacker; the other side of an entry is
+  `combatSpellDetails.unitName`. Damage taken was filtered on `creatureName`,
+  so nothing matched. `EnemyDamageTaken` spells are one entry per attacker
+  (spell ID 0), not per spell.
+- Now: damage taken keeps your `DamageTaken` spells whose `unitName` is that
+  player. Damage dealt total is your entry (`unitName`) in their
+  `EnemyDamageTaken`. The breakdown is your `DamageDone` spells whose
+  `unitName` is that player; else all of them when your whole damage that
+  fight is within 2% of that total; else one "Your attacks" bar. Spell ID 0
+  is treated as no spell.
+- `/fhl meter` now lists spells for every source with `unit` and `pet`.
+- Local: checks pass. `/reload` loads it. In game, pending: whether
+  `DamageDone` spells carry the target in `unitName` (decides whether the
+  breakdown survives also hitting an NPC). The earlier fight keeps its
+  "Spell 0" data; clear it if wanted.
+
 ## 2026-11-27: Spell icons on attack bars
 
 - User asked for attack icons. Each bar in the fight window now starts with

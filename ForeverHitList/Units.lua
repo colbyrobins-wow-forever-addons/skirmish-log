@@ -228,11 +228,18 @@ local function Spells(sessionID, meterType, source)
     if type(spells) ~= "table" then return list end
     for _, spell in ipairs(spells) do
         local id = Open(spell.spellID)
+        if id == 0 then id = nil end
+        -- `unit` is the other side of each entry (the attacker on damage
+        -- taken); `creatureName` names a pet or guardian, as Details reads them.
+        local details = Open(spell.combatSpellDetails)
+        details = type(details) == "table" and details or {}
         list[#list + 1] = {
+            id = id,
             name = addon.SpellName(id) or (id and ("Spell " .. tostring(id))) or "Other",
             icon = addon.SpellIcon(id),
             amount = Open(spell.totalAmount),
-            from = Open(spell.creatureName),
+            unit = Open(details.unitName),
+            pet = Open(spell.creatureName),
         }
     end
     return list
@@ -255,6 +262,8 @@ local function ReadSession(sessionID, enemy, me, raw)
         return (enemy.guid ~= nil and guid == enemy.guid) or addon.MeterNameMatches(Open(source.name), enemy.name)
     end)
     if target then Collect(raw.onThem, sessionID, types.EnemyDamageTaken, target) end
+    local mine = Find(Sources(sessionID, types.DamageDone), IsMe)
+    if mine then Collect(raw.mine, sessionID, types.DamageDone, mine) end
     local hurt = Find(Sources(sessionID, types.DamageTaken), IsMe)
     if hurt then Collect(raw.taken, sessionID, types.DamageTaken, hurt) end
 end
@@ -265,7 +274,7 @@ function addon.ReadMeterFight(first, last, enemy)
     if not addon.MeterAvailable() then return nil, "unavailable" end
     first = math.max(1, first or 1, (last or 0) - MAX_SESSIONS + 1)
     local function Empty() return {found = false, total = 0, spells = {}} end
-    local raw = {onThem = Empty(), taken = Empty()}
+    local raw = {onThem = Empty(), mine = Empty(), taken = Empty()}
     local me = Call(UnitGUID, "player")
     local ok, problem = pcall(function()
         for id = first, last or 0 do ReadSession(id, enemy, me, raw) end
@@ -299,15 +308,14 @@ function addon.MeterDescribe(sessionID)
                 local isMe = Readable(source.isLocalPlayer) and source.isLocalPlayer == true
                 lines[#lines + 1] = "   " .. Shown(source.name) .. "  " .. Shown(source.totalAmount)
                     .. (isMe and "  (you)" or "") .. "  " .. Shown(source.classFilename)
-                if index == 1 or isMe then
-                    local got, data = pcall(C_DamageMeter.GetCombatSessionSourceFromID, sessionID, meterType,
-                        source.sourceGUID, source.sourceCreatureID)
-                    local spells = got and type(data) == "table" and data.combatSpells
-                    for spellIndex = 1, math.min(4, type(spells) == "table" and #spells or 0) do
-                        local spell = spells[spellIndex]
-                        lines[#lines + 1] = "      " .. Shown(spell.spellID) .. "  " .. Shown(spell.totalAmount)
-                            .. "  from " .. Shown(spell.creatureName)
-                    end
+                local got, data = pcall(C_DamageMeter.GetCombatSessionSourceFromID, sessionID, meterType,
+                    source.sourceGUID, source.sourceCreatureID)
+                local spells = got and type(data) == "table" and data.combatSpells
+                for spellIndex = 1, math.min(4, type(spells) == "table" and #spells or 0) do
+                    local spell = spells[spellIndex]
+                    local details = type(spell.combatSpellDetails) == "table" and spell.combatSpellDetails or {}
+                    lines[#lines + 1] = "      spell " .. Shown(spell.spellID) .. "  " .. Shown(spell.totalAmount)
+                        .. "  unit " .. Shown(details.unitName) .. "  pet " .. Shown(spell.creatureName)
                 end
             end
         end

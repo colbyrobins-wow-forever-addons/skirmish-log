@@ -140,22 +140,48 @@ local function Collapse(spells, keep)
 end
 
 -- Turns what was read from the client's meter into the saved form, keeping
--- only damage between you and that player: done = damage on them (your spells
--- only when the meter names the caster), taken = their hits on you. Damage to
--- or from anyone else is left out. Returns nil, "empty" if neither was found.
-function addon.MeterFight(raw, enemyName, myName)
-    local meter = {}
-    if raw.onThem.found then
-        local function Mine(spell) return addon.MeterNameMatches(spell.from, myName) end
-        local spells, sum = Collapse(raw.onThem.spells, Mine)
-        if #spells > 0 then
-            meter.done = {total = sum, spells = spells}
-        else
-            meter.done = {total = raw.onThem.total, spells = (Collapse(raw.onThem.spells))}
-        end
+-- only damage between you and that player. Damage to or from anyone else
+-- is left out. Returns nil, "empty" if neither side was found.
+--
+-- The meter splits the enemy's damage taken by attacker, not by spell
+-- (`unit` names the attacker), so your total on them comes from there. Your
+-- own damage-done spells give the breakdown when they can be tied to them:
+-- spells whose `unit` is that player, or all of them when your whole damage
+-- that fight matches your damage on them. Otherwise one "Your attacks" bar.
+-- Damage taken keeps your damage-taken spells whose attacker is that player.
+local TOLERANCE = 0.02
+
+local function NameIs(name)
+    return function(spell) return addon.MeterNameMatches(spell.unit, name) end
+end
+
+local function AnyUnit(spells)
+    for _, spell in ipairs(spells) do
+        if spell.unit ~= nil then return true end
     end
-    local function Theirs(spell) return addon.MeterNameMatches(spell.from, enemyName) end
-    local taken, takenSum = Collapse(raw.taken.spells, Theirs)
+    return false
+end
+
+local function DoneSide(raw, enemyName, myName)
+    if not raw.onThem.found then return nil end
+    local total = raw.onThem.total
+    if AnyUnit(raw.onThem.spells) then
+        local _, sum = Collapse(raw.onThem.spells, NameIs(myName))
+        total = sum
+    end
+    if total <= 0 then return nil end
+    local spells = Collapse(raw.mine.spells, NameIs(enemyName))
+    if #spells == 0 and raw.mine.found
+        and math.abs(raw.mine.total - total) <= math.max(1, total * TOLERANCE) then
+        spells = Collapse(raw.mine.spells)
+    end
+    if #spells == 0 then spells = {{name = "Your attacks", amount = total}} end
+    return {total = total, spells = spells}
+end
+
+function addon.MeterFight(raw, enemyName, myName)
+    local meter = {done = DoneSide(raw, enemyName, myName)}
+    local taken, takenSum = Collapse(raw.taken.spells, NameIs(enemyName))
     if #taken > 0 then meter.taken = {total = takenSum, spells = taken} end
     if not (meter.done or meter.taken) then return nil, "empty" end
     return meter

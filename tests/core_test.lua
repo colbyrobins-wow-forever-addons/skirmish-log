@@ -474,6 +474,7 @@ C_Spell.GetSpellTexture = function(spell)
     for id, name in pairs(spellNames) do if name == spell then return spellIcons[id] end end
 end
 assert(addon.MeterAvailable())
+playerState.name = "Me"
 zone = "Duskwood"
 Fire("ZONE_CHANGED_NEW_AREA")
 playerState.combat = true
@@ -497,16 +498,21 @@ assert(meterFight.meter == nil, "Restricted values are not read; the read is tri
 -- After combat the meter can be read.
 meterData["4:10"] = {combatSources = {{name = "Ogre", sourceGUID = "Creature-5", totalAmount = 900},
     {name = "Stabby", sourceGUID = "Player-1", totalAmount = 1300}}}
-meterSpells["4:10:Player-1"] = {combatSpells = {{spellID = 116, totalAmount = 1000, creatureName = "Me"},
-    {spellID = 6603, totalAmount = 300, creatureName = "Me"}}}
-meterData["4:0"] = {combatSources = {{name = "Me", sourceGUID = "Player-0", totalAmount = 2200, isLocalPlayer = true}}}
+-- The enemy's damage taken is split by attacker; spell IDs are 0 there.
+meterSpells["4:10:Player-1"] = {combatSpells = {{spellID = 0, totalAmount = 1300, combatSpellDetails = {unitName = "Me"}}}}
+meterData["4:0"] = {combatSources = {{name = "Me", sourceGUID = "Player-0", totalAmount = 1300, isLocalPlayer = true}}}
+meterSpells["4:0:Player-0"] = {combatSpells = {{spellID = 116, totalAmount = 1000, combatSpellDetails = {unitName = "Stabby"}},
+    {spellID = 6603, totalAmount = 300, combatSpellDetails = {unitName = "Stabby"}}}}
 meterData["4:7"] = {combatSources = {{name = "Me", sourceGUID = "Player-0", totalAmount = 1500, isLocalPlayer = true}}}
-meterSpells["4:7:Player-0"] = {combatSpells = {{spellID = 1752, totalAmount = 700, creatureName = "Stabby"},
-    {spellID = 6603, totalAmount = 500, creatureName = "Ogre"}, {spellID = 6603, totalAmount = 300, creatureName = "Stabby"}}}
+meterSpells["4:7:Player-0"] = {combatSpells = {
+    {spellID = 1752, totalAmount = 700, combatSpellDetails = {unitName = "Stabby"}},
+    {spellID = 6603, totalAmount = 500, combatSpellDetails = {unitName = "Ogre"}},
+    {spellID = 6603, totalAmount = 300, combatSpellDetails = {unitName = "Stabby"}}}}
 messages = {}
 SlashCmdList.FOREVERHITLIST("meter")
 assert(Find("newest fight session 4") and Find("fights waiting for its data: 1"))
-assert(Find("EnemyDamageTaken: 2 sources") and Find("Stabby  1300") and Find("Me  2200  %(you%)"))
+assert(Find("EnemyDamageTaken: 2 sources") and Find("Stabby  1300") and Find("Me  1300  %(you%)"))
+assert(Find("spell 0  1300  unit Me") and Find("spell 1752  700  unit Stabby"))
 Tick(1)
 assert(meterFight.meter and meterFight.meter.done, "Damage on them comes from the meter")
 assert(meterFight.damageDone == 1300 and meterFight.damageTaken == 1000, "Only their hits on you count")
@@ -541,6 +547,7 @@ SlashCmdList.FOREVERHITLIST("meter")
 assert(Find("fights waiting for its data: 0"))
 units = {}
 C_DamageMeter, Enum.DamageMeterType = nil, nil
+playerState.name = nil
 
 -- 9. Slash commands.
 SlashCmdList.FOREVERHITLIST("")
