@@ -86,11 +86,138 @@ local function SpellLines(lines, label, encounter, field)
     for _, spell in ipairs(spells) do Add(lines, "   " .. spell.name, "x" .. spell.count) end
 end
 
+-- Damage breakdown ("parse") --------------------------------------------------
+
+-- Without the combat log a hit carries no spell, so it is credited to that
+-- side's cast from up to MATCH_BEFORE seconds earlier (spells in flight) or
+-- MATCH_AFTER seconds later (same-frame events can arrive in either order).
+addon.MATCH_BEFORE = 1.0
+addon.MATCH_AFTER = 0.2
+
+local function MatchCast(casts, t)
+    local best
+    for _, cast in ipairs(casts) do
+        if cast.t >= t - addon.MATCH_BEFORE and cast.t <= t + addon.MATCH_AFTER then
+            if not best or math.abs(cast.t - t) < math.abs(best.t - t) then best = cast end
+        end
+    end
+    return best and best.spell
+end
+
+local function BuildSide(encounter, hitKind, castKind, fallback, totalField)
+    local events = type(encounter.events) == "table" and encounter.events or {}
+    local casts = {}
+    for _, event in ipairs(events) do
+        if event.kind == castKind and type(event.t) == "number" and event.spell then casts[#casts + 1] = event end
+    end
+    local buckets, list, sum, estimated = {}, {}, 0, false
+    local function Bucket(name)
+        local bucket = buckets[name]
+        if not bucket then
+            bucket = {name = name, amount = 0, hits = 0, crits = 0, biggest = 0}
+            buckets[name] = bucket
+            list[#list + 1] = bucket
+        end
+        return bucket
+    end
+    for _, event in ipairs(events) do
+        if event.kind == hitKind and type(event.amount) == "number" then
+            local name = event.spell
+            if not name then
+                estimated = true
+                name = type(event.t) == "number" and MatchCast(casts, event.t) or fallback
+            end
+            local bucket = Bucket(name)
+            bucket.amount = bucket.amount + event.amount
+            bucket.hits = bucket.hits + 1
+            if event.crit then bucket.crits = bucket.crits + 1 end
+            bucket.biggest = math.max(bucket.biggest, event.amount)
+            sum = sum + event.amount
+        end
+    end
+    local total = math.max(Number(encounter[totalField]), sum)
+    if total > sum then
+        local rest = Bucket(#events == 0 and "No breakdown saved" or "Beyond timeline limit")
+        rest.amount, rest.hits, rest.untracked = total - sum, nil, true
+    end
+    table.sort(list, function(a, b)
+        if a.amount ~= b.amount then return a.amount > b.amount end
+        return a.name < b.name
+    end)
+    for _, bucket in ipairs(list) do bucket.percent = total > 0 and bucket.amount / total * 100 or 0 end
+    local duration = math.max(1, Number(encounter.duration))
+    return {total = total, dps = total / duration, rows = list, estimated = estimated}
+end
+
+function addon.BuildParse(encounter)
+    return {
+        done = BuildSide(encounter, "hit", "mycast", "Auto attack / other", "damageDone"),
+        taken = BuildSide(encounter, "hitme", "cast", "Melee / other", "damageTaken"),
+    }
+end
+
+local function BarTooltip(row)
+    if row.untracked then return {"Damage counted in the total but not in the saved timeline."} end
+    local tooltip = {row.hits .. " hits, " .. row.crits .. " crits ("
+        .. math.floor(row.crits / row.hits * 100 + 0.5) .. "%)"}
+    tooltip[2] = "Average " .. addon.FormatNumber(row.amount / row.hits)
+        .. ", biggest " .. addon.FormatNumber(row.biggest)
+    return tooltip
+end
+
+local function SideLines(lines, label, side, owner)
+    Add(lines, label, addon.FormatNumber(side.total) .. "  (" .. addon.FormatNumber(side.dps) .. " DPS)", "header")
+    if #side.rows == 0 then
+        Add(lines, "   No damage recorded", nil, "dim")
+        return
+    end
+    local top = side.rows[1].amount
+    for _, row in ipairs(side.rows) do
+        lines[#lines + 1] = {
+            text = row.name, kind = "bar", owner = owner,
+            right = addon.FormatNumber(row.amount) .. "  " .. string.format("%.1f%%", row.percent),
+            fraction = top > 0 and row.amount / top or 0,
+            tooltip = BarTooltip(row),
+        }
+    end
+end
+
+local function Header(lines, player, encounter)
+    Add(lines, addon.OutcomeText(encounter.outcome) .. " vs " .. player.name,
+        date("%Y-%m-%d %H:%M", encounter.ended or 0), "header")
+end
+
+local function Link(lines, text, mode)
+    lines[#lines + 1] = {text = "|cff66ccff> " .. text .. "|r", kind = "text", mode = mode}
+end
+
+-- Details-style bars: damage dealt and taken by spell, with DPS.
+function addon.EncounterParseLines(player, encounter, combatLog)
+    local lines = {}
+    local parse = addon.BuildParse(encounter)
+    Header(lines, player, encounter)
+    Add(lines, addon.FormatDuration(encounter.duration) .. "   you " .. addon.FormatLevel(encounter.myLevel)
+        .. " vs " .. addon.FormatLevel(encounter.enemyLevel), nil, "dim")
+    Link(lines, "Timeline and casts", "timeline")
+    Spacer(lines)
+    SideLines(lines, "Damage dealt", parse.done, "mine")
+    Spacer(lines)
+    SideLines(lines, "Damage taken", parse.taken, "theirs")
+    Spacer(lines)
+    if parse.done.estimated or parse.taken.estimated then
+        Add(lines, "Spells estimated: each hit goes to the cast just before it.", nil, "dim")
+    end
+    if not combatLog then
+        Add(lines, "Totals count every source during the fight.", nil, "dim")
+    end
+    return lines
+end
+
 -- Combat data for one fight. `combatLog` tells whether damage is exact.
 function addon.EncounterDetailLines(player, encounter, combatLog)
     local lines = {}
-    Add(lines, addon.OutcomeText(encounter.outcome) .. " vs " .. player.name,
-        date("%Y-%m-%d %H:%M", encounter.ended or 0), "header")
+    Header(lines, player, encounter)
+    Link(lines, "Damage breakdown", "parse")
     Add(lines, "Length", addon.FormatDuration(encounter.duration))
     Add(lines, "Levels", "you " .. addon.FormatLevel(encounter.myLevel)
         .. ", them " .. addon.FormatLevel(encounter.enemyLevel))

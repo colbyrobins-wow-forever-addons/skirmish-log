@@ -26,6 +26,23 @@ kit does not exist yet; create it during the first release preparation.
 CurseForge upload needs `## X-Curse-Project-ID` in the TOC and the
 `CF_API_TOKEN` repository secret; neither is set up.
 
+## 2026-11-26: Damage breakdown (parse) view
+
+- Opening a fight now shows a Details-style breakdown: damage dealt and taken
+  with DPS, one class-colored bar per spell (amount, share of total), and a
+  hover tooltip with hits, crits, average, and biggest. The previous view is
+  one click away as "Timeline and casts".
+- Without a combat log, hits carry no spell. Each hit is credited to that
+  side's nearest cast from 1.0 s before to 0.2 s after it, else to
+  "Melee / other" or "Auto attack / other"; the panel labels this an estimate.
+  Damage beyond the saved timeline shows as its own bar so totals match.
+- The per-fight timeline limit is now 150 events (was 60).
+- No new files; `/reload` loads it. Local: checks pass (five suites).
+  In game, pending: bars render and size correctly; whether the matching
+  window suits real cast and hit timing on this client.
+- No built-in `C_DamageMeter` use: unknown on Forever and not found in
+  sibling projects.
+
 ## 2026-11-26: Fight list and combat data panel
 
 - Clicking a player row opens a panel beside the window with their fights;

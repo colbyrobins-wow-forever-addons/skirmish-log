@@ -72,7 +72,7 @@ function Tracker:Latest()
     return latest
 end
 
-addon.MAX_EVENTS = 60
+addon.MAX_EVENTS = 150
 
 -- Adds a timeline entry, timed in tenths of a second from the fight's start.
 local function AddEvent(encounter, event, clock)

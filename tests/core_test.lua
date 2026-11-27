@@ -350,8 +350,22 @@ for _, line in ipairs(addon.detailLines) do
 end
 assert(fightLine and fightLine.spec.encounter == westFight)
 fightLine.scripts.OnClick(fightLine)
+-- A fight opens on its damage breakdown, with class-colored bars.
+local parseText = PanelText()
+assert(panel.back.shown and parseText:find("Won|r vs Stabby"))
+assert(parseText:find("Damage dealt | 250  %(") and parseText:find("Auto attack / other | 250  100.0%%"))
+local barLine, timelineLine
+for _, line in ipairs(addon.detailLines) do
+    if line.shown and line.spec and line.spec.kind == "bar" then barLine = barLine or line end
+    if line.shown and line.spec and line.spec.mode == "timeline" then timelineLine = line end
+end
+assert(barLine and barLine.bar.shown and barLine.bar.width > 300)
+GameTooltip.lines = {}
+barLine.scripts.OnEnter(barLine)
+assert(table.concat(GameTooltip.lines, "\n"):find("1 hits, 1 crits"))
+timelineLine.scripts.OnClick(timelineLine)
 local detailText = PanelText()
-assert(panel.back.shown and detailText:find("Won|r vs Stabby"))
+assert(detailText:find("Timeline"), "The link opens the timeline")
 assert(detailText:find("Damage dealt | 250") and detailText:find("1 hits, biggest 250, 1 crits"))
 assert(detailText:find("crit") and detailText:find(": dodge") and detailText:find(": parry"))
 panel.back.scripts.OnClick(panel.back)

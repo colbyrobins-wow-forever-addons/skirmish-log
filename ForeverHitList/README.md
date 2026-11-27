@@ -14,10 +14,11 @@ shows up you get a warning.
 - **Fight details on hover**: race and class, full record, your last five fights
   with length, damage taken and dealt, and the spells they and you cast most.
 - **Click a player** to open a panel with every saved fight against them.
-  **Click a fight** for its combat data: result, length, both levels, damage
-  taken and dealt (hits, biggest hit, crits), each side's spells with counts,
-  and a timeline of casts, hits, crits, dodges, parries, and misses. `<` goes
-  back to the list; clicking the player again closes the panel.
+  **Click a fight** for a meter-style damage breakdown: damage dealt and taken
+  with DPS, and a class-colored bar per spell with its amount and share. Hover
+  a bar for hits, crits, average, and biggest hit. **Timeline and casts** shows
+  totals, each side's spells, and every cast, hit, crit, dodge, parry, and miss
+  in order. `<` goes back to the list; clicking the player again closes the panel.
 - **Rival warning**: when a player who has beaten you appears on a nameplate,
   your target, or under your mouse, a chat warning (and a raid-warning sound)
   tells you their record against you. It repeats at most every five minutes per
@@ -59,6 +60,9 @@ Because of that:
 - **Damage taken** counts every hit on you during the fight, including from
   monsters. **Damage dealt** counts every hit on them, including from others.
 - **Spells** come from casts the client reports for that player's unit.
+- **Damage by spell is an estimate**: each hit goes to that side's cast up to a
+  second before it. Hits with no cast nearby show as **Melee / other** or
+  **Auto attack / other**. The panel marks the breakdown as estimated.
 - An enemy who dies out of sight (no nameplate or target) ends as a draw.
 - Values the client keeps restricted are skipped, never guessed.
 

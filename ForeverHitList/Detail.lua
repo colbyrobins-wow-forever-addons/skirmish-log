@@ -8,7 +8,7 @@ local WHITE = "Interface\\Buttons\\WHITE8X8"
 
 local panel
 local lines = {}
-local state = {offset = 0}
+local state = {offset = 0, mode = "parse"}
 addon.detail, addon.detailLines = state, lines
 
 local function CurrentPlayer()
@@ -31,11 +31,27 @@ local function Scroll(_, delta)
     addon.RenderDetail()
 end
 
+-- A fight line opens that fight's damage breakdown; a link switches views.
 local function LineClicked(line)
-    if line.spec and line.spec.encounter then
-        state.encounter, state.offset = line.spec.encounter, 0
-        addon.RenderDetail()
+    local spec = line.spec
+    if not spec then return end
+    if spec.encounter then
+        state.encounter, state.mode, state.offset = spec.encounter, "parse", 0
+    elseif spec.mode then
+        state.mode, state.offset = spec.mode, 0
+    else
+        return
     end
+    addon.RenderDetail()
+end
+
+local function LineEnter(line)
+    local spec = line.spec
+    if not (spec and spec.tooltip) then return end
+    GameTooltip:SetOwner(line, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(spec.text, 1, 1, 1)
+    for _, text in ipairs(spec.tooltip) do GameTooltip:AddLine(text, 0.85, 0.85, 0.85, true) end
+    GameTooltip:Show()
 end
 
 local function CreateLine(index)
@@ -51,11 +67,17 @@ local function CreateLine(index)
     line.left:SetPoint("RIGHT", line.right, "LEFT", -6, 0)
     line.left:SetJustifyH("LEFT")
     line.left:SetWordWrap(false)
+    line.bar = line:CreateTexture(nil, "BORDER")
+    line.bar:SetPoint("TOPLEFT")
+    line.bar:SetPoint("BOTTOMLEFT", 0, 1)
+    line.bar:SetTexture(WHITE)
     line.highlight = line:CreateTexture(nil, "HIGHLIGHT")
     line.highlight:SetAllPoints()
     line.highlight:SetColorTexture(1, 1, 1, 0.12)
     line:RegisterForClicks("LeftButtonUp")
     line:SetScript("OnClick", LineClicked)
+    line:SetScript("OnEnter", LineEnter)
+    line:SetScript("OnLeave", function() GameTooltip:Hide() end)
     line:EnableMouseWheel(true)
     line:SetScript("OnMouseWheel", Scroll)
     lines[index] = line
@@ -126,9 +148,17 @@ function addon.RenderDetail()
         return
     end
     local encounter = CurrentEncounter(player)
-    local specs = encounter and addon.EncounterDetailLines(player, encounter, addon.combatLog)
-        or addon.EncounterListLines(player)
+    local specs
+    if not encounter then
+        specs = addon.EncounterListLines(player)
+    elseif state.mode == "timeline" then
+        specs = addon.EncounterDetailLines(player, encounter, addon.combatLog)
+    else
+        specs = addon.EncounterParseLines(player, encounter, addon.combatLog)
+    end
     local r, g, b = addon.ClassColor(player.classFile)
+    local _, myClass = addon.Call(UnitClass, "player")
+    local barColors = {mine = {addon.ClassColor(myClass)}, theirs = {r, g, b}}
     panel.title:SetText(addon.PlayerTitle(player))
     panel.title:SetTextColor(r, g, b)
     panel.back:SetShown(encounter ~= nil)
@@ -146,7 +176,15 @@ function addon.RenderDetail()
                 line.left:SetTextColor(color[1], color[2], color[3])
                 line.right:SetText(spec.right or "")
                 line.right:SetTextColor(color[1], color[2], color[3])
-                line.highlight:SetShown(spec.encounter ~= nil)
+                line.highlight:SetShown(spec.encounter ~= nil or spec.mode ~= nil or spec.tooltip ~= nil)
+                if spec.kind == "bar" then
+                    local bar = barColors[spec.owner] or barColors.theirs
+                    line.bar:SetWidth(math.max(1, (panel:GetWidth() - 8) * spec.fraction))
+                    line.bar:SetVertexColor(bar[1], bar[2], bar[3], 0.55)
+                    line.bar:Show()
+                else
+                    line.bar:Hide()
+                end
                 line:Show()
             else
                 line:Hide()
