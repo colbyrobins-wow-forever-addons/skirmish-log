@@ -57,8 +57,12 @@ local zone = "Duskwood"
 GetRealZoneText = function() return zone end
 local secretValues = true
 issecretvalue = function(value) return secretValues and value == secret end
-local spellNames = {[1752] = "Sinister Strike", [116] = "Frostbolt", [133] = "Fireball"}
-C_Spell = {GetSpellName = function(id) return spellNames[id] end}
+local spellNames = {[1752] = "Sinister Strike", [116] = "Frostbolt", [133] = "Fireball", [1459] = "Arcane Intellect"}
+local harmful = {[133] = true, [1752] = true, [1459] = false}
+C_Spell = {
+    GetSpellName = function(id) return spellNames[id] end,
+    IsSpellHarmful = function(id) if id == 116 then return nil end return harmful[id] == true end,
+}
 
 -- units[token] describes what that unit token shows; `target` is the token
 -- (or "player") that unit is targeting.
@@ -125,6 +129,28 @@ local function Rogue()
         level = 31, hostile = true, combat = true, target = "player"}
 end
 
+-- 0. Regression: questing next to an enemy player, each fighting monsters, is
+-- not a fight, even when they target you and you target them.
+playerState.combat = true
+units.target = Rogue()
+units.target.target = "Creature-2"
+units.nameplate1 = Rogue()
+units.nameplate5 = {id = "Creature-1", name = "Wolf", isPlayer = false, hostile = true, combat = true,
+    target = "player"}
+Fire("PLAYER_REGEN_DISABLED")
+Fire("UNIT_COMBAT", "player", "WOUND", "", 40, 1)
+Fire("UNIT_COMBAT", "target", "WOUND", "", 60, 1)
+Fire("UNIT_SPELLCAST_SUCCEEDED", "target", "cast-0", 1752)
+Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-00", 1459) -- a buff, not an attack
+Tick(1)
+assert(addon.tracker:Count() == 0, "Nearby enemy busy with their own monster is not a fight")
+playerState.combat = false
+Fire("PLAYER_REGEN_ENABLED")
+Tick(3)
+assert(db.zones.Duskwood == nil, "No draw is recorded for someone you never fought")
+units = {}
+Tick(30)
+
 -- 1. Ganked while questing: a loss, with damage and spells recorded.
 playerState.combat = true
 units.target = Rogue()
@@ -132,12 +158,13 @@ units.nameplate1 = units.target
 units.mouseover = {id = "Creature-1", name = "Wolf", isPlayer = false, hostile = true, combat = true, target = "player"}
 units.focus = {id = "Player-9", name = "Friend", hostile = false, combat = true, target = "player"}
 Fire("PLAYER_REGEN_DISABLED")
-assert(addon.tracker:Count() == 1 and addon.tracker:Get("Stabby"), "Only the hostile player is engaged")
+assert(addon.tracker:Count() == 0, "Being targeted by them is not yet a fight")
+Fire("UNIT_SPELLCAST_SUCCEEDED", "target", "cast-1", 1752)
+assert(addon.tracker:Count() == 1 and addon.tracker:Get("Stabby"), "Their cast at you starts the fight")
 Fire("UNIT_COMBAT", "player", "WOUND", "", 120, 1)
 Fire("UNIT_COMBAT", "player", "WOUND", "", secret, 1)
 Fire("UNIT_COMBAT", "player", "HEAL", "", 500, 1)
 Fire("UNIT_COMBAT", "target", "WOUND", "", 80, 1)
-Fire("UNIT_SPELLCAST_SUCCEEDED", "target", "cast-1", 1752)
 Fire("UNIT_SPELLCAST_SUCCEEDED", "nameplate1", "cast-1", 1752)
 Fire("UNIT_SPELLCAST_SUCCEEDED", "nameplate1", "cast-2", secret)
 Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-3", 116)
@@ -182,7 +209,11 @@ units.target.target = "Player-77"
 Fire("PLAYER_REGEN_DISABLED")
 assert(addon.tracker:Count() == 0, "Targeting a player fighting someone else is not a fight yet")
 Fire("UNIT_COMBAT", "target", "WOUND", "", 200, 1)
-assert(addon.tracker:Get("Stabby"), "Damaging your target starts the fight")
+assert(addon.tracker:Count() == 0, "Damage to your target from someone else is not your fight")
+Fire("PLAYER_ENTER_COMBAT")
+Fire("UNIT_COMBAT", "target", "WOUND", "", 50, 1)
+assert(addon.tracker:Get("Stabby"), "Auto-attacking your damaged target starts the fight")
+Fire("PLAYER_LEAVE_COMBAT")
 Tick(0.5)
 units.target.dead = true
 Fire("UNIT_HEALTH", "target")
@@ -192,10 +223,25 @@ playerState.combat = false
 Fire("PLAYER_REGEN_ENABLED")
 units = {}
 
+-- 3b. A harmful spell at an enemy player starts the fight at once.
+playerState.combat = true
+units.target = Rogue()
+units.target.target = "Player-77"
+Fire("PLAYER_REGEN_DISABLED")
+Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-20", 133)
+assert(addon.tracker:Get("Stabby"), "Fireball at them is an attack")
+assert(addon.tracker:Get("Stabby").mySpells.Fireball == 1, "The opening spell is recorded")
+Fire("PLAYER_DEAD")
+assert(stabby.losses == 2)
+playerState.combat = false
+units = {}
+
 -- 4. Nobody dies: a draw once combat has been over for a moment.
 playerState.combat = true
 units.nameplate2 = Rogue()
+Fire("UNIT_COMBAT", "player", "WOUND", "", 30, 1)
 Fire("PLAYER_REGEN_DISABLED")
+assert(addon.tracker:Count() == 1, "Hit while they target you, no monster on you")
 assert(addon.tracker:Count() == 1)
 units = {}
 Tick(5)
@@ -210,6 +256,7 @@ assert(events.scripts.OnUpdate == nil, "Updates stop once nothing is tracked")
 -- 5. Combat resumes before the wait ends: the fight continues.
 playerState.combat = true
 units.nameplate2 = Rogue()
+Fire("UNIT_COMBAT", "player", "WOUND", "", 30, 1)
 Fire("PLAYER_REGEN_DISABLED")
 playerState.combat = false
 Fire("PLAYER_REGEN_ENABLED")
@@ -218,7 +265,7 @@ Fire("PLAYER_REGEN_DISABLED")
 Tick(3)
 assert(addon.tracker:Count() == 1)
 Fire("PLAYER_DEAD")
-assert(stabby.losses == 2)
+assert(stabby.losses == 3)
 playerState.combat = false
 units = {}
 
@@ -240,17 +287,19 @@ units = {}
 zone = "Westfall"
 Fire("ZONE_CHANGED_NEW_AREA")
 assert(addon.ViewedZone() == "Westfall" and #addon.SortedPlayers(db, "Westfall") == 0)
-assert(db.zones.Duskwood.players.Stabby.losses == 2)
+assert(db.zones.Duskwood.players.Stabby.losses == 3)
 
 -- The window lists the most recent fight first.
 playerState.combat = true
 units.target = {id = "Player-2", name = "Frosty", realm = "Other", class = "Mage", classFile = "MAGE",
     level = -1, hostile = true, combat = true, target = "player"}
+Fire("UNIT_COMBAT", "player", "WOUND", "", 30, 1)
 Fire("PLAYER_REGEN_DISABLED")
 Tick(5)
 Fire("PLAYER_DEAD")
 Tick(60)
 units.target = Rogue()
+Fire("UNIT_COMBAT", "player", "WOUND", "", 30, 1)
 Fire("PLAYER_REGEN_DISABLED")
 Tick(5)
 units.target.dead = true

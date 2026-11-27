@@ -77,6 +77,27 @@ function addon.SpellName(spellID)
     return Text((Call(GetSpellInfo, spellID)))
 end
 
+-- True or false when the client says whether a spell is harmful, else nil.
+function addon.SpellHarmful(spellID)
+    if type(spellID) ~= "number" then return nil end
+    local harmful
+    if C_Spell and C_Spell.IsSpellHarmful then
+        harmful = Call(C_Spell.IsSpellHarmful, spellID)
+    elseif IsHarmfulSpell then
+        local name = addon.SpellName(spellID)
+        harmful = name and Call(IsHarmfulSpell, name)
+    end
+    if harmful == nil then return nil end
+    return harmful and true or false
+end
+
+-- A monster (not a player) that is in combat and targeting you.
+function addon.MonsterOnMe(unit)
+    if not IsTrue(Call(UnitExists, unit)) or IsTrue(Call(UnitIsPlayer, unit)) then return false end
+    return IsTrue(Call(UnitCanAttack, "player", unit)) and addon.InCombat(unit)
+        and addon.SameUnit(unit .. "target", "player")
+end
+
 function addon.ZoneText()
     return Text((Call(GetRealZoneText))) or Text((Call(GetZoneText)))
 end

@@ -26,6 +26,22 @@ kit does not exist yet; create it during the first release preparation.
 CurseForge upload needs `## X-Curse-Project-ID` in the TOC and the
 `CF_API_TOKEN` repository secret; neither is set up.
 
+## 2026-11-26: Fix draws recorded for nearby enemies
+
+- In game (user report): a draw was recorded with an enemy player who was only
+  nearby. Cause: an enemy targeting you, or your target taking damage from
+  their own monster, counted as a fight while both were in combat.
+- A fight now needs an attack: their cast while targeting you; a hit on you
+  while they target you and no monster targets you; your harmful spell at them;
+  or your auto-attack (or a spell the client cannot classify) while they take
+  damage. Harmfulness uses `C_Spell.IsSpellHarmful` or `IsHarmfulSpell`.
+- Local: checks pass; the new regression scenario fails on the old code.
+- The earlier bad draw stays in saved data; clear that zone to remove it.
+- In game, pending: no draw when questing beside an enemy; a real gank and
+  a fight you start are still recorded. Unverified: whether
+  `PLAYER_ENTER_COMBAT` and `C_Spell.IsSpellHarmful` exist on this client.
+  Live through the junction after `/reload`.
+
 ## 2026-11-26: Test session setup (junction)
 
 - Base commit `ca0a816`; `git status --short` clean apart from this entry.

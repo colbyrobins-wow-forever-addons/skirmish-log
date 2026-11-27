@@ -4,6 +4,8 @@ local addonName, addon = ...
 local SCAN_INTERVAL = 0.5
 local FINISH_DELAY = 2
 local DAMAGE_WINDOW = 4
+local HIT_WINDOW = 2
+local CAST_WINDOW = 4
 local ALERT_INTERVAL = 300
 local MAX_CAST_MEMORY = 200
 
@@ -19,6 +21,10 @@ local finishIn
 local sinceScan = 0
 local damaged, alerted = {}, {}
 local casts, castCount = {}, 0
+local myCasts = {} -- enemy key -> {at = time, harmful = true/false/nil}
+local lastHitMe
+local monsterOnMe = false
+local autoAttacking = false
 
 local Call, Readable = addon.Call, addon.Readable
 
@@ -86,8 +92,12 @@ local function AlertRival(enemy)
     end
 end
 
+local function Recent(at, now, window)
+    return at ~= nil and now - at <= window
+end
+
 -- Looks at one enemy player unit: ends a fight if they died, starts one if engaged.
-local function Observe(unit, enemy, now, casting)
+local function Observe(unit, enemy, now, castAtMe)
     addon.seen[enemy.key] = now
     local active = tracker:Get(enemy.key)
     if active then
@@ -102,13 +112,20 @@ local function Observe(unit, enemy, now, casting)
         return
     end
     if addon.UnitDead(unit) then return end
+    local myCast = myCasts[enemy.key]
+    local castRecent = myCast and Recent(myCast.at, now, CAST_WINDOW)
     local engaged = addon.IsEngaged({
         playerInCombat = inCombat or addon.InCombat("player"),
         unitInCombat = addon.InCombat(unit),
+        castAtMe = castAtMe,
         targetsMe = addon.SameUnit(unit .. "target", "player"),
+        hitMe = Recent(lastHitMe, now, HIT_WINDOW),
+        monsterOnMe = monsterOnMe,
         iTargetThem = addon.SameUnit("target", unit),
-        tookDamage = damaged[enemy.key] ~= nil and now - damaged[enemy.key] <= DAMAGE_WINDOW,
-        casting = casting,
+        autoAttacking = autoAttacking,
+        iCastHarmful = castRecent and myCast.harmful == true,
+        iCastUnknown = castRecent and myCast.harmful == nil,
+        tookDamage = Recent(damaged[enemy.key], now, DAMAGE_WINDOW),
     })
     if engaged then
         tracker:Engage(enemy, now, addon.currentZone)
@@ -119,10 +136,17 @@ end
 
 function addon.Scan()
     local now = time()
+    local found, monster = {}, false
     ForEachUnit(function(unit)
         local enemy = addon.ReadEnemy(unit)
-        if enemy then Observe(unit, enemy, now) end
+        if enemy then
+            found[#found + 1] = {unit = unit, enemy = enemy}
+        elseif not monster and addon.MonsterOnMe(unit) then
+            monster = true
+        end
     end)
+    monsterOnMe = monster
+    for _, seen in ipairs(found) do Observe(seen.unit, seen.enemy, now) end
 end
 
 function addon.FinishCombat()
@@ -208,6 +232,7 @@ end
 function handlers.UNIT_COMBAT(unit, action, _, amount)
     if not (Readable(unit) and Readable(action)) or action ~= "WOUND" then return end
     if unit == "player" then
+        lastHitMe = time()
         if not addon.combatLog and Readable(amount) then tracker:AddDamageTaken(amount) end
         return
     end
@@ -221,13 +246,20 @@ end
 
 function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, castGUID, spellID)
     if not Readable(unit) then return end
+    spellID = Readable(spellID) and spellID or nil
     if unit == "player" then
-        if tracker:Count() > 0 and Readable(spellID) then tracker:AddMySpell(addon.SpellName(spellID)) end
+        -- A cast while an enemy player is your target may be an attack on them.
+        local target = addon.ReadEnemy("target")
+        if target then
+            myCasts[target.key] = {at = time(), harmful = addon.SpellHarmful(spellID)}
+            Observe("target", target, time())
+        end
+        if tracker:Count() > 0 and spellID then tracker:AddMySpell(addon.SpellName(spellID)) end
         return
     end
     local enemy = addon.ReadEnemy(unit)
-    if not enemy or not FirstCast(castGUID, enemy.key, Readable(spellID) and spellID or nil) then return end
-    Observe(unit, enemy, time(), true)
+    if not enemy or not FirstCast(castGUID, enemy.key, spellID) then return end
+    Observe(unit, enemy, time(), addon.SameUnit(unit .. "target", "player"))
     if not addon.combatLog and Readable(spellID) then
         tracker:AddEnemySpell(enemy.key, addon.SpellName(spellID))
     end
@@ -238,6 +270,10 @@ function handlers.UNIT_HEALTH(unit)
     local enemy = addon.ReadEnemy(unit)
     if enemy and tracker:Get(enemy.key) then Observe(unit, enemy, time()) end
 end
+
+-- Auto-attack (melee or wand/shoot) turning on and off.
+function handlers.PLAYER_ENTER_COMBAT() autoAttacking = true end
+function handlers.PLAYER_LEAVE_COMBAT() autoAttacking = false end
 
 function handlers.PLAYER_TARGET_CHANGED() CheckUnit("target") end
 function handlers.UPDATE_MOUSEOVER_UNIT() CheckUnit("mouseover") end

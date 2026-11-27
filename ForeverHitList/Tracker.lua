@@ -5,12 +5,18 @@ local Tracker = {}
 Tracker.__index = Tracker
 addon.Tracker = Tracker
 
--- Without the combat log, a fight counts once you are both in combat and the
--- enemy targets you, or you target them while they take damage or cast.
+-- Without the combat log, a fight needs a sign that one of you attacked the
+-- other. Being in combat near each other, or targeting each other, is not one.
+--   They attack you: they cast while targeting you, or you are hit while
+--   they target you and no monster is attacking you.
+--   You attack them: a harmful spell at them, or a spell of unknown kind or
+--   auto-attack on them while they take damage.
 function addon.IsEngaged(obs)
     if not (obs.playerInCombat and obs.unitInCombat) then return false end
-    if obs.targetsMe then return true end
-    return obs.iTargetThem and (obs.tookDamage or obs.casting) or false
+    if obs.castAtMe or obs.iCastHarmful then return true end
+    if obs.targetsMe and obs.hitMe and not obs.monsterOnMe then return true end
+    local iAttacked = obs.iCastUnknown or (obs.iTargetThem and obs.autoAttacking)
+    return iAttacked and obs.tookDamage and true or false
 end
 
 function Tracker.New()

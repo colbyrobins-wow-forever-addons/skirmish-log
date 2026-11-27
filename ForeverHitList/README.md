@@ -37,9 +37,19 @@ shows up you get a warning.
 ## How fights are detected
 
 The WoW Forever client does not give addons the combat log, so the addon
-watches enemy players on your target, focus, mouseover, and nameplates. A fight
-starts when you are both in combat and they target you, or you target them while
-they take damage or cast. Because of that:
+watches enemy players on your target, focus, mouseover, and nameplates. Being
+near an enemy, or targeting each other, is not a fight. A fight starts only when
+one of you attacks:
+
+- **They attack you**: they cast a spell while targeting you, or you are hit
+  while they target you and no monster is attacking you.
+- **You attack them**: you cast a harmful spell at them, or you auto-attack them
+  while they take damage.
+
+Because of that:
+
+- If a monster is attacking you, a player's plain melee hits do not start a
+  fight; their first spell at you does.
 
 - **Damage taken** counts every hit on you during the fight, including from
   monsters. **Damage dealt** counts every hit on them, including from others.

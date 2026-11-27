@@ -2,14 +2,25 @@ local addon = {}
 assert(loadfile("ForeverHitList/Store.lua"))("ForeverHitList", addon)
 assert(loadfile("ForeverHitList/Tracker.lua"))("ForeverHitList", addon)
 
--- Engagement rule.
-assert(addon.IsEngaged({playerInCombat = true, unitInCombat = true, targetsMe = true}))
-assert(not addon.IsEngaged({playerInCombat = false, unitInCombat = true, targetsMe = true}))
-assert(not addon.IsEngaged({playerInCombat = true, unitInCombat = false, targetsMe = true}))
-assert(not addon.IsEngaged({playerInCombat = true, unitInCombat = true, iTargetThem = true}),
-    "Targeting a player who is busy elsewhere is not a fight")
-assert(addon.IsEngaged({playerInCombat = true, unitInCombat = true, iTargetThem = true, tookDamage = true}))
-assert(addon.IsEngaged({playerInCombat = true, unitInCombat = true, iTargetThem = true, casting = true}))
+-- Engagement rule: an attack by one side is required.
+local function Engaged(obs)
+    obs.playerInCombat = obs.playerInCombat ~= false
+    obs.unitInCombat = obs.unitInCombat ~= false
+    return addon.IsEngaged(obs)
+end
+assert(Engaged({castAtMe = true}))
+assert(not Engaged({castAtMe = true, playerInCombat = false}))
+assert(not Engaged({castAtMe = true, unitInCombat = false}))
+-- Regression: both in combat nearby, each fighting monsters, is not a fight.
+assert(not Engaged({targetsMe = true}), "Being targeted alone is not a fight")
+assert(not Engaged({iTargetThem = true, tookDamage = true}), "Their monster hitting them is not your fight")
+assert(not Engaged({targetsMe = true, hitMe = true, monsterOnMe = true}), "A monster's hit is not theirs")
+assert(not Engaged({iTargetThem = true, autoAttacking = true}), "Auto-attack with no damage seen")
+assert(Engaged({targetsMe = true, hitMe = true}))
+assert(Engaged({iCastHarmful = true}))
+assert(not Engaged({iCastUnknown = true}))
+assert(Engaged({iCastUnknown = true, tookDamage = true}))
+assert(Engaged({iTargetThem = true, autoAttacking = true, tookDamage = true}))
 
 local tracker = addon.Tracker.New()
 local rogue = {key = "Stabby", name = "Stabby", classFile = "ROGUE", level = 30, guid = "Player-1"}
