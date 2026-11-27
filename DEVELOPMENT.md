@@ -26,6 +26,18 @@ kit does not exist yet; create it during the first release preparation.
 CurseForge upload needs `## X-Curse-Project-ID` in the TOC and the
 `CF_API_TOKEN` repository secret; neither is set up.
 
+## 2026-11-27: Spell icons on attack bars
+
+- User asked for attack icons. Each bar in the fight window now starts with
+  its spell icon. Meter rows save the icon from the meter's spell ID
+  (`C_Spell.GetSpellTexture`, else `GetSpellTexture`) with the fight;
+  estimated rows look it up by spell name; "Melee / other" and
+  "Auto attack / other" use Auto Attack (6603); anything else shows a
+  question mark. Fights read from the meter before this have no saved icon
+  and use the name lookup.
+- Local: checks pass. `/reload` loads it. In game, pending: icons render at
+  the bar's left edge and names look up for enemy spells.
+
 ## 2026-11-27: Meter damage only between you and that player
 
 - User asked to remove the fallbacks so damage to a nearby NPC is never

@@ -124,6 +124,18 @@ function addon.SpellName(spellID)
     return Text((Call(GetSpellInfo, spellID)))
 end
 
+-- A spell's icon from its ID or name, or nil.
+function addon.SpellIcon(spell)
+    if spell == nil then return nil end
+    local icon
+    if C_Spell and C_Spell.GetSpellTexture then
+        icon = Call(C_Spell.GetSpellTexture, spell)
+    elseif GetSpellTexture then
+        icon = Call(GetSpellTexture, spell)
+    end
+    if type(icon) == "number" or (type(icon) == "string" and icon ~= "") then return icon end
+end
+
 -- True or false when the client says whether a spell is harmful, else nil.
 function addon.SpellHarmful(spellID)
     if type(spellID) ~= "number" then return nil end
@@ -218,6 +230,7 @@ local function Spells(sessionID, meterType, source)
         local id = Open(spell.spellID)
         list[#list + 1] = {
             name = addon.SpellName(id) or (id and ("Spell " .. tostring(id))) or "Other",
+            icon = addon.SpellIcon(id),
             amount = Open(spell.totalAmount),
             from = Open(spell.creatureName),
         }

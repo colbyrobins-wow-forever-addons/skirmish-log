@@ -21,7 +21,7 @@ shows up you get a warning.
   The left pane lists every saved fight, newest first; click one to open it.
   The main pane shows only that fight's damage, like a damage meter: damage
   dealt and taken with DPS, and one class-colored bar per attack with its
-  amount and share. Hover a bar for hits, crits, average, and biggest hit.
+  spell icon, amount, and share. Hover a bar for hits, crits, average, and biggest hit.
   Drag the title bar to move
   the window; `x` or Escape closes it.
 - **Rival warning**: when a player who has beaten you appears on a nameplate,

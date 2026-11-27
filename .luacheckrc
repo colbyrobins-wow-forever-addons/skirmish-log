@@ -8,7 +8,7 @@ read_globals = {
     "issecretvalue", "time", "date", "GetTime", "IsShiftKeyDown", "PlaySound", "SOUNDKIT",
     "UnitExists", "UnitIsPlayer", "UnitCanAttack", "UnitName", "UnitClass", "UnitLevel",
     "UnitRace", "UnitGUID", "UnitIsDeadOrGhost", "UnitIsUnit", "UnitAffectingCombat",
-    "UNKNOWNOBJECT", "C_Spell", "GetSpellInfo", "IsHarmfulSpell", "GetRealZoneText", "GetZoneText",
+    "UNKNOWNOBJECT", "C_Spell", "GetSpellInfo", "GetSpellTexture", "IsHarmfulSpell", "GetRealZoneText", "GetZoneText",
     "RAID_CLASS_COLORS", "CUSTOM_CLASS_COLORS", "CombatLogGetCurrentEventInfo", "UISpecialFrames",
     "C_TooltipInfo", "C_NamePlate", "TooltipDataProcessor", "Enum", "GameTooltipTextLeft1", "C_DamageMeter",
 }

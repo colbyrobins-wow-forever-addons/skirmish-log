@@ -20,6 +20,7 @@ function Widget:Hide() self.shown = false end
 function Widget:SetShown(shown) self.shown = shown and true or false end
 function Widget:IsShown() return self.shown end
 function Widget:SetText(text) self.text = text end
+function Widget:SetTexture(texture) self.texture = texture end
 function Widget:GetText() return self.text end
 function Widget:SetSize(width, height) self.width, self.height = width, height end
 function Widget:SetWidth(width) self.width = width end
@@ -467,6 +468,11 @@ C_DamageMeter = {
     end,
 }
 spellNames[6603] = "Auto Attack"
+local spellIcons = {[116] = 135846, [1752] = 132292, [6603] = 135274}
+C_Spell.GetSpellTexture = function(spell)
+    if type(spell) == "number" then return spellIcons[spell] end
+    for id, name in pairs(spellNames) do if name == spell then return spellIcons[id] end end
+end
 assert(addon.MeterAvailable())
 zone = "Duskwood"
 Fire("ZONE_CHANGED_NEW_AREA")
@@ -507,6 +513,29 @@ assert(meterFight.damageDone == 1300 and meterFight.damageTaken == 1000, "Only t
 local meterParse = addon.BuildParse(meterFight)
 assert(meterParse.done.rows[1].name == "Frostbolt" and meterParse.done.rows[1].amount == 1000)
 assert(meterParse.taken.rows[1].name == "Sinister Strike" and meterParse.taken.rows[2].amount == 300)
+-- Each attack bar shows its spell icon; headers have none.
+assert(meterFight.meter.done.spells[1].icon == 135846, "The meter's spell icon is saved")
+addon.ShowPlayerDetail("Duskwood", "Stabby")
+local mainLines = addon.detailPanes.main.lines
+assert(mainLines[1].spec.kind == "header" and not mainLines[1].icon.shown)
+assert(mainLines[2].spec.text == "Frostbolt" and mainLines[2].icon.shown and mainLines[2].icon.texture == 135846)
+assert(mainLines[3].spec.text == "Auto Attack" and mainLines[3].icon.texture == 135274)
+-- Estimated bars look the icon up by name; melee uses Auto Attack; else a question mark.
+local olderFight = {outcome = "draw", ended = time(), duration = 5, damageDone = 150, damageTaken = 90,
+    events = {{kind = "hit", amount = 100, t = 0.5}, {kind = "mycast", spell = "Arcane Intellect", t = 2},
+        {kind = "hit", amount = 50, t = 2.1}, {kind = "cast", spell = "Sinister Strike", t = 3},
+        {kind = "hitme", amount = 60, t = 3.1}, {kind = "hitme", amount = 30, t = 4.5}}}
+table.insert(db.zones.Duskwood.players.Stabby.encounters, olderFight)
+addon.detail.encounter = olderFight
+addon.RenderDetail()
+for _, line in ipairs(mainLines) do
+    if line.shown and line.spec and line.spec.kind == "bar" then
+        local expected = ({["Melee / other"] = 135274, ["Auto attack / other"] = 135274,
+            ["Sinister Strike"] = 132292})[line.spec.text] or "Interface\\Icons\\INV_Misc_QuestionMark"
+        assert(line.icon.texture == expected, line.spec.text)
+    end
+end
+addon.HideDetail()
 messages = {}
 SlashCmdList.FOREVERHITLIST("meter")
 assert(Find("fights waiting for its data: 0"))

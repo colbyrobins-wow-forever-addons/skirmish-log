@@ -128,7 +128,7 @@ local function Collapse(spells, keep)
         if amount > 0 and (keep == nil or keep(spell)) then
             local row = byName[spell.name]
             if not row then
-                row = {name = spell.name, amount = 0}
+                row = {name = spell.name, amount = 0, icon = spell.icon}
                 byName[spell.name] = row
                 list[#list + 1] = row
             end
@@ -164,7 +164,7 @@ end
 local function MeterSide(encounter, data)
     local list = {}
     for _, spell in ipairs(data.spells or {}) do
-        list[#list + 1] = {name = spell.name, amount = spell.amount, meter = true}
+        list[#list + 1] = {name = spell.name, amount = spell.amount, icon = spell.icon, meter = true}
     end
     local total = math.max(Number(data.total), 0)
     table.sort(list, function(a, b)
@@ -209,7 +209,7 @@ local function SideLines(lines, label, side, owner)
     local top = side.rows[1].amount
     for _, row in ipairs(side.rows) do
         lines[#lines + 1] = {
-            text = row.name, kind = "bar", owner = owner,
+            text = row.name, kind = "bar", owner = owner, icon = row.icon,
             right = addon.FormatNumber(row.amount) .. "  " .. string.format("%.1f%%", row.percent),
             fraction = top > 0 and row.amount / top or 0,
             tooltip = BarTooltip(row),

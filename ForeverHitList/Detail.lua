@@ -8,6 +8,11 @@ local WIDTH, HEIGHT = 640, 400
 local LIST_WIDTH = 200
 local PANE_HEIGHT = HEIGHT - TITLE_HEIGHT - 10
 local WHITE = "Interface\\Buttons\\WHITE8X8"
+local ICON_SIZE = LINE_HEIGHT - 1
+local UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
+local AUTO_ATTACK = 6603
+-- Bars with no single spell behind them.
+local GROUP_ICONS = {["Melee / other"] = AUTO_ATTACK, ["Auto attack / other"] = AUTO_ATTACK}
 local COLORS = {header = {1, 0.82, 0}, text = {1, 1, 1}, dim = {0.6, 0.6, 0.6}, spacer = {1, 1, 1}}
 
 local window
@@ -66,6 +71,10 @@ local function CreateLine(pane, index)
     line.right = line:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     line.right:SetPoint("RIGHT", -3, 0)
     line.right:SetJustifyH("RIGHT")
+    line.icon = line:CreateTexture(nil, "ARTWORK")
+    line.icon:SetSize(ICON_SIZE, ICON_SIZE)
+    line.icon:SetPoint("LEFT", 0, 0)
+    line.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     line.left = line:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     line.left:SetPoint("LEFT", 3, 0)
     line.left:SetPoint("RIGHT", line.right, "LEFT", -6, 0)
@@ -84,6 +93,11 @@ local function CreateLine(pane, index)
     return line
 end
 
+-- The bar's spell icon: saved with meter data, else looked up by name.
+local function BarIcon(spec)
+    return spec.icon or addon.SpellIcon(GROUP_ICONS[spec.text]) or addon.SpellIcon(spec.text) or UNKNOWN_ICON
+end
+
 local function RenderPane(pane, specs, barColors)
     local visible = math.max(1, math.floor((PANE_HEIGHT - 4) / LINE_HEIGHT))
     pane.offset = math.max(0, math.min(pane.offset, #specs - visible))
@@ -100,12 +114,18 @@ local function RenderPane(pane, specs, barColors)
                 line.right:SetTextColor(color[1], color[2], color[3])
                 line.highlight:SetShown(spec.encounter ~= nil or spec.tooltip ~= nil)
                 line.selectedTexture:SetShown(spec.selected == true)
+                line.left:ClearAllPoints()
+                line.left:SetPoint("LEFT", spec.kind == "bar" and ICON_SIZE + 4 or 3, 0)
+                line.left:SetPoint("RIGHT", line.right, "LEFT", -6, 0)
                 if spec.kind == "bar" then
+                    line.icon:SetTexture(BarIcon(spec))
+                    line.icon:Show()
                     local bar = barColors[spec.owner] or barColors.theirs
                     line.bar:SetWidth(math.max(1, (pane.width - 4) * spec.fraction))
                     line.bar:SetVertexColor(bar[1], bar[2], bar[3], 0.55)
                     line.bar:Show()
                 else
+                    line.icon:Hide()
                     line.bar:Hide()
                 end
                 line:Show()
