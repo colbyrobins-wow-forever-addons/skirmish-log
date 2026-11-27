@@ -1,0 +1,46 @@
+local addon = {}
+local secret = {}
+issecretvalue = function(value) return value == secret end
+assert(loadfile("ForeverHitList/Store.lua"))("ForeverHitList", addon)
+assert(loadfile("ForeverHitList/Units.lua"))("ForeverHitList", addon)
+
+-- Surname: the word right after the player's own name in displayed text.
+assert(addon.SurnameFrom("Hyperion Brood", "Hyperion") == "Brood")
+assert(addon.SurnameFrom("|cffff0000Hyperion Brood|r", "Hyperion") == "Brood", "Color codes are ignored")
+assert(addon.SurnameFrom("Private Hyperion Brood", "Hyperion") == "Brood", "A title before the name is fine")
+assert(addon.SurnameFrom("Hyperion Brood-OtherRealm", "Hyperion") == "Brood")
+assert(addon.SurnameFrom("Hyperion O'Neil", "Hyperion") == "O'Neil")
+assert(addon.SurnameFrom("Hyperion", "Hyperion") == nil)
+assert(addon.SurnameFrom("Hyperion <Guild>", "Hyperion") == nil)
+assert(addon.SurnameFrom("Hyperion-Realm", "Hyperion") == nil)
+assert(addon.SurnameFrom("Xhyperion Brood", "hyperion") == nil, "Only the whole name counts")
+assert(addon.SurnameFrom("Somebody Else", "Hyperion") == nil)
+assert(addon.SurnameFrom("Hyperion 42", "Hyperion") == nil)
+assert(addon.SurnameFrom(nil, "Hyperion") == nil and addon.SurnameFrom("Hyperion Brood", nil) == nil)
+assert(addon.SurnameFrom("Hyperion " .. string.rep("x", 30), "Hyperion") == nil)
+
+assert(addon.DisplayName({name = "Hyperion", surname = "Brood"}) == "Hyperion Brood")
+assert(addon.DisplayName({name = "Hyperion"}) == "Hyperion" and addon.DisplayName({name = "A", surname = ""}) == "A")
+
+-- Sources: tooltip data first, then the nameplate.
+local tooltipText, plateText = nil, nil
+C_TooltipInfo = {GetUnit = function() return {lines = {{leftText = tooltipText}}} end}
+C_NamePlate = {GetNamePlateForUnit = function()
+    return {UnitFrame = {name = {GetText = function() return plateText end}}}
+end}
+plateText = "Hyperion Brood"
+assert(addon.ReadSurname("nameplate1", "Hyperion", "Hyperion") == "Brood")
+plateText = nil
+assert(addon.ReadSurname("target", "Hyperion", "Hyperion") == "Brood", "Remembered per player")
+tooltipText = secret
+plateText = secret
+assert(addon.ReadSurname("target", "Other", "Other") == nil, "Restricted text is skipped")
+tooltipText = "Other Name"
+assert(addon.ReadSurname("target", "Other", "Other") == "Name")
+C_TooltipInfo = {GetUnit = function() error("not allowed") end}
+C_NamePlate = nil
+assert(addon.ReadSurname("target", "Third", "Third") == nil, "Failing or missing APIs read as nothing")
+local sources = addon.NameSources("target")
+assert(#sources == 2 and sources[1][1] == "tooltip data" and sources[1][2] == nil)
+
+print("units tests passed")

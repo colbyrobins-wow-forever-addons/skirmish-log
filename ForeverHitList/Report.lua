@@ -21,7 +21,7 @@ local function Number(value)
 end
 
 function addon.PlayerTitle(player)
-    local parts = {player.name, addon.FormatLevel(player.level)}
+    local parts = {addon.DisplayName(player), addon.FormatLevel(player.level)}
     if player.class then parts[#parts + 1] = player.class end
     return table.concat(parts, "  ")
 end
@@ -185,7 +185,7 @@ local function SideLines(lines, label, side, owner)
 end
 
 local function Header(lines, player, encounter)
-    Add(lines, addon.OutcomeText(encounter.outcome) .. " vs " .. player.name,
+    Add(lines, addon.OutcomeText(encounter.outcome) .. " vs " .. addon.DisplayName(player),
         date("%Y-%m-%d %H:%M", encounter.ended or 0), "header")
 end
 
@@ -238,7 +238,7 @@ function addon.EncounterDetailLines(player, encounter, combatLog)
         Add(lines, "   Not recorded for this fight.", nil, "dim")
     end
     for _, event in ipairs(events) do
-        Add(lines, addon.EventText(event, player.name), Time(event))
+        Add(lines, addon.EventText(event, addon.DisplayName(player)), Time(event))
     end
     if type(encounter.eventsDropped) == "number" and encounter.eventsDropped > 0 then
         Add(lines, "   " .. encounter.eventsDropped .. " later events not kept.", nil, "dim")

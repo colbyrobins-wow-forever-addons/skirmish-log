@@ -56,10 +56,18 @@ function addon.PlayerKey(name, realm)
     return name
 end
 
+-- First name and, when known, the Forever surname: "Hyperion Brood".
+function addon.DisplayName(player)
+    if type(player.surname) == "string" and player.surname ~= "" then
+        return player.name .. " " .. player.surname
+    end
+    return player.name
+end
+
 -- Copies readable identity fields onto a saved player, keeping older values
 -- when the new sighting lacks them (for example, a hidden "??" level).
 function addon.UpdateIdentity(player, enemy)
-    for _, field in ipairs({"name", "realm", "class", "classFile", "race", "guid"}) do
+    for _, field in ipairs({"name", "surname", "realm", "class", "classFile", "race", "guid"}) do
         if type(enemy[field]) == "string" and enemy[field] ~= "" then
             player[field] = enemy[field]
         end
@@ -147,6 +155,20 @@ function addon.RivalRecord(db, key)
         end
     end
     return found
+end
+
+-- Adds a surname seen later to every saved record of that player.
+-- Returns true when anything changed.
+function addon.LearnSurname(db, key, surname)
+    if type(surname) ~= "string" or surname == "" then return false end
+    local changed = false
+    for _, record in pairs(db.zones) do
+        local player = record.players[key]
+        if player and player.surname ~= surname then
+            player.surname, changed = surname, true
+        end
+    end
+    return changed
 end
 
 function addon.ClearZone(db, zone)

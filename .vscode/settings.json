@@ -20,6 +20,8 @@
         "SOUNDKIT",
         "RAID_CLASS_COLORS",
         "UNKNOWNOBJECT",
-        "UISpecialFrames"
+        "UISpecialFrames",
+        "GameTooltipTextLeft1",
+        "TooltipDataProcessor"
     ]
 }

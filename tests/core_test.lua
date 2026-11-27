@@ -94,6 +94,16 @@ UnitGUID = function(token) local unit = units[token]; return unit and unit.id en
 UnitIsDeadOrGhost = function(token) local unit = Lookup(token); return unit and unit.dead end
 UnitAffectingCombat = function(token) local unit = Lookup(token); return unit and unit.combat end
 UnitIsUnit = function(a, b) local left = Resolve(a); return left ~= nil and left == Resolve(b) end
+-- Forever surnames: tooltip data shows "Stabby Brood" while UnitName says "Stabby".
+C_TooltipInfo = {GetUnit = function(token)
+    local unit = units[token]
+    return unit and unit.display and {lines = {{leftText = unit.display}}}
+end}
+local tooltipHook, tooltipUnit, tooltipLine
+TooltipDataProcessor = {AddTooltipPostCall = function(_, callback) tooltipHook = callback end}
+Enum = {TooltipDataType = {Unit = 2}}
+function GameTooltip.GetUnit() return "name", tooltipUnit end
+GameTooltipTextLeft1 = {GetText = function() return tooltipLine end}
 
 for _, file in ipairs({"Store", "Tracker", "Format", "Units", "Report", "UI", "Detail", "Core"}) do
     assert(loadfile("ForeverHitList/" .. file .. ".lua"))("ForeverHitList", addon)
@@ -126,7 +136,7 @@ Fire("PLAYER_ENTERING_WORLD")
 assert(addon.currentZone == "Duskwood")
 
 local function Rogue()
-    return {id = "Player-1", name = "Stabby", class = "Rogue", classFile = "ROGUE", race = "Undead",
+    return {id = "Player-1", name = "Stabby", display = "Stabby Brood", class = "Rogue", classFile = "ROGUE", race = "Undead",
         level = 31, hostile = true, combat = true, target = "player"}
 end
 
@@ -322,6 +332,20 @@ assert(addon.rows[1].right.text:find("1%-0"), "Row shows this zone's record")
 assert(addon.rows[2].left.text:find("%?%?  Frosty"), "Hidden level shows as ??")
 assert(not addon.rows[3].shown)
 assert(addon.window.totals.text:find("2 players"))
+assert(addon.rows[1].left.text:find("Stabby Brood", 1, true), "Both names show in the list")
+assert(db.zones.Westfall.players.Stabby.surname == "Brood")
+assert(db.zones.Duskwood.players.Stabby.surname == "Brood")
+
+-- A surname seen on the mouseover tooltip is learned for existing records.
+assert(tooltipHook, "The unit tooltip is hooked")
+units.mouseover = {id = "Player-2", name = "Frosty", realm = "Other", class = "Mage", classFile = "MAGE",
+    level = 33, hostile = true, combat = false}
+tooltipUnit, tooltipLine = "mouseover", "Frosty Winterborn"
+tooltipHook(GameTooltip)
+assert(db.zones.Westfall.players["Frosty-Other"].surname == "Winterborn")
+assert(addon.rows[2].left.text:find("Frosty Winterborn", 1, true))
+tooltipHook({})
+units = {}
 
 -- Hovering a row shows fight details.
 GameTooltip.lines = {}
@@ -413,6 +437,15 @@ SlashCmdList.FOREVERHITLIST("alerts off")
 assert(db.alerts == false)
 SlashCmdList.FOREVERHITLIST("lock")
 assert(db.window.locked and not addon.window.grip.shown)
+messages = {}
+SlashCmdList.FOREVERHITLIST("name")
+assert(Find("Target a player"))
+units.target = Rogue()
+messages = {}
+SlashCmdList.FOREVERHITLIST("name")
+assert(Find('UnitName: "Stabby"') and Find('tooltip data: "Stabby Brood"') and Find("nameplate: <none>"))
+assert(Find("surname found: Brood"))
+units = {}
 messages = {}
 SlashCmdList.FOREVERHITLIST("status")
 assert(Find("combat log not available"))

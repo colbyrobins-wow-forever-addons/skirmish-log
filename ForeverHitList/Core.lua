@@ -84,7 +84,8 @@ local function AlertRival(enemy)
     alerted[enemy.key] = now
     local player = rival.player
     Message(string.format("|cffff4d4dWatch out:|r %s (level %s %s) has beaten you %d %s. Record %s, W/L %s.",
-        enemy.name, addon.FormatLevel(enemy.level or player.level), enemy.class or player.class or "",
+        addon.DisplayName({name = enemy.name, surname = enemy.surname or player.surname}),
+        addon.FormatLevel(enemy.level or player.level), enemy.class or player.class or "",
         rival.losses, rival.losses == 1 and "time" or "times",
         addon.FormatRecord(rival.wins, rival.losses), addon.FormatRatio(rival.wins, rival.losses)))
     if db.alertSound and PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then
@@ -163,9 +164,16 @@ local function FirstCast(castGUID, key, spellID)
     return true
 end
 
+local function Learn(enemy, surname)
+    if not surname then return end
+    addon.surnames[enemy.key] = surname
+    if addon.LearnSurname(db, enemy.key, surname) then Refresh() end
+end
+
 local function CheckUnit(unit)
     local enemy = addon.ReadEnemy(unit)
     if not enemy then return end
+    Learn(enemy, enemy.surname)
     addon.seen[enemy.key] = time()
     AlertRival(enemy)
     if inCombat or tracker:Count() > 0 then Observe(unit, enemy, time()) end
@@ -313,6 +321,50 @@ function handlers.COMBAT_LOG_EVENT_UNFILTERED()
     if addon.combatLog then HandleCombatLog() end
 end
 
+-- The mouseover tooltip's first line is the name as players see it.
+local function TooltipUnitShown(tooltip)
+    if tooltip ~= GameTooltip then return end
+    local ok, _, unit = pcall(tooltip.GetUnit, tooltip)
+    if not ok or not Readable(unit) or type(unit) ~= "string" then return end
+    local enemy = addon.ReadEnemy(unit)
+    if not enemy then return end
+    local line = GameTooltipTextLeft1
+    local text = line and Call(line.GetText, line)
+    Learn(enemy, enemy.surname or addon.SurnameFrom(text, enemy.name))
+end
+
+local function HookTooltip()
+    if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
+        pcall(TooltipDataProcessor.AddTooltipPostCall, Enum.TooltipDataType.Unit, TooltipUnitShown)
+    elseif GameTooltip and GameTooltip.HookScript then
+        pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipSetUnit", TooltipUnitShown)
+    end
+end
+
+-- Shows where the target's name can be read, to check surname support.
+local function NameReport()
+    local name, realm = Call(UnitName, "target")
+    if type(name) ~= "string" then
+        Message("Target a player, then type /fhl name.")
+        return
+    end
+    Message("Name check for your target. UnitName: \"" .. name .. "\"")
+    local function Shown(text)
+        if text == nil then return "<none>" end
+        if not Readable(text) then return "<restricted>" end
+        return "\"" .. tostring(text) .. "\""
+    end
+    for _, source in ipairs(addon.NameSources("target")) do
+        Message("  " .. source[1] .. ": " .. Shown(source[2]))
+    end
+    local line = GameTooltipTextLeft1
+    if GameTooltip and GameTooltip:IsShown() and line then
+        Message("  mouseover tooltip: " .. Shown(Call(line.GetText, line)))
+    end
+    local key = addon.PlayerKey(name, type(realm) == "string" and realm or nil)
+    Message("  surname found: " .. (addon.surnames[key] or "none"))
+end
+
 local function SafeRegister(event)
     return pcall(frame.RegisterEvent, frame, event)
 end
@@ -347,12 +399,15 @@ function addon.SlashCommand(input)
         Toggle(argument, "alertSound", "Alert sound")
     elseif command == "status" then
         Status()
+    elseif command == "name" then
+        NameReport()
     else
         Message("/fhl  show or hide the window")
         Message("/fhl lock | unlock | reset")
         Message("/fhl alerts on|off  - warn when a player who beat you is near")
         Message("/fhl sound on|off  - play a sound with that warning")
         Message("/fhl status  - what this client lets the addon see")
+        Message("/fhl name  - check where your target's surname can be read")
     end
 end
 
@@ -368,6 +423,7 @@ local function Initialize()
     if type(CombatLogGetCurrentEventInfo) == "function" then
         addon.combatLog = SafeRegister("COMBAT_LOG_EVENT_UNFILTERED")
     end
+    HookTooltip()
     SLASH_FOREVERHITLIST1 = "/fhl"
     SLASH_FOREVERHITLIST2 = "/hitlist"
     SlashCmdList.FOREVERHITLIST = addon.SlashCommand

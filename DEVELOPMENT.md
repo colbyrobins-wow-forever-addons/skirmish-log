@@ -26,6 +26,23 @@ kit does not exist yet; create it during the first release preparation.
 CurseForge upload needs `## X-Curse-Project-ID` in the TOC and the
 `CF_API_TOKEN` repository secret; neither is set up.
 
+## 2026-11-26: First name and surname
+
+- User asked to show "both names" for each player; read as the Forever
+  surname. ForeverChat's notes record that display names carry a surname
+  ("Hyperion Brood") that API names ("Hyperion") omit; no sibling project has
+  found a unit API that returns it.
+- Surname sources tried, in order: `C_TooltipInfo.GetUnit(unit).lines[1]`,
+  the nameplate's name text, and the mouseover tooltip's first line (via
+  `TooltipDataProcessor`, else `OnTooltipSetUnit`). Accepted only as the single
+  word right after the API name. Saved as `surname`; the key stays `Name-Realm`.
+  Learned surnames are added to existing records in every zone.
+- `/fhl name` reports each source for the target (restricted values shown as
+  `<restricted>`) to find which one works on this client.
+- Local: checks pass (six suites, new `units_test.lua`). In game, pending:
+  which source, if any, shows the surname; run `/fhl name` on a player.
+  `/reload` loads it (no new runtime files).
+
 ## 2026-11-26: Fight window
 
 - Clicking a player now opens a centered, movable 640x400 window instead of a

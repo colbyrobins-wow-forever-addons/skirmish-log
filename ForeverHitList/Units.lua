@@ -29,6 +29,51 @@ local function Text(value)
     if type(value) == "string" and value ~= "" then return value end
 end
 
+-- Forever shows a surname ("Hyperion Brood") that UnitName leaves out. Takes
+-- the word right after the player's name in displayed text, or nil.
+function addon.SurnameFrom(text, name)
+    if type(text) ~= "string" or type(name) ~= "string" or name == "" then return nil end
+    text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    local first, last = text:find(name, 1, true)
+    if not first then return nil end
+    if first > 1 and text:sub(first - 1, first - 1) ~= " " then return nil end
+    local surname = text:sub(last + 1):match("^ ([%a\128-\255][%a\128-\255']*)")
+    if surname and #surname <= 24 then return surname end
+end
+
+-- Where a unit's displayed name can be read, as {label, text} pairs.
+function addon.NameSources(unit)
+    local sources = {}
+    local ok, data = pcall(function()
+        return C_TooltipInfo and C_TooltipInfo.GetUnit and C_TooltipInfo.GetUnit(unit)
+    end)
+    local lines = ok and addon.Readable(data) and type(data) == "table" and data.lines
+    local line = addon.Readable(lines) and type(lines) == "table" and lines[1]
+    sources[#sources + 1] = {"tooltip data", type(line) == "table" and line.leftText or nil}
+    local plateOk, plateText = pcall(function()
+        local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
+        local frame = plate and plate.UnitFrame
+        return frame and frame.name and frame.name:GetText()
+    end)
+    sources[#sources + 1] = {"nameplate", plateOk and plateText or nil}
+    return sources
+end
+
+addon.surnames = {}
+
+-- The unit's surname from any readable source; remembered per player key.
+function addon.ReadSurname(unit, name, key)
+    if key and addon.surnames[key] then return addon.surnames[key] end
+    for _, source in ipairs(addon.NameSources(unit)) do
+        local text = source[2]
+        local surname = addon.Readable(text) and addon.SurnameFrom(text, name)
+        if surname then
+            if key then addon.surnames[key] = surname end
+            return surname
+        end
+    end
+end
+
 -- Units checked for enemy players, besides nameplates.
 addon.SCAN_UNITS = {"target", "focus", "mouseover", "softenemy"}
 addon.MAX_NAMEPLATES = 40
@@ -42,9 +87,11 @@ function addon.ReadEnemy(unit)
     if not name or name == UNKNOWNOBJECT then return nil end
     local className, classFile = Call(UnitClass, unit)
     local level = Call(UnitLevel, unit)
+    local key = addon.PlayerKey(name, realm)
     return {
-        key = addon.PlayerKey(name, realm),
+        key = key,
         name = name,
+        surname = addon.ReadSurname(unit, name, key),
         realm = realm,
         class = Text(className),
         classFile = Text(classFile),

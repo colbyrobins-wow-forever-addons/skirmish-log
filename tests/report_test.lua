@@ -1,5 +1,6 @@
 local addon = {}
 date = os.date
+assert(loadfile("ForeverHitList/Store.lua"))("ForeverHitList", addon)
 assert(loadfile("ForeverHitList/Format.lua"))("ForeverHitList", addon)
 assert(loadfile("ForeverHitList/Report.lua"))("ForeverHitList", addon)
 
@@ -30,6 +31,11 @@ local player = {name = "Stabby", level = 32, class = "Rogue", wins = 1, losses =
 
 assert(addon.PlayerTitle(player) == "Stabby  32  Rogue")
 assert(addon.PlayerTitle({name = "Who"}) == "Who  ??")
+local named = {name = "Stabby", surname = "Brood", level = 32, class = "Rogue", wins = 0, losses = 0, draws = 0,
+    encounters = {fight}}
+assert(addon.PlayerTitle(named) == "Stabby Brood  32  Rogue", "Both names show")
+local namedText = Joined(addon.EncounterDetailLines(named, fight, false))
+assert(namedText:find("Lost|r vs Stabby Brood", 1, true) and namedText:find("Stabby Brood|r casts Cheap Shot", 1, true))
 
 assert(addon.RecordText(player) == "Record 1-1, 2 draws   W/L 1.0")
 assert(addon.RecordText({wins = 2, losses = 0, draws = 0}) == "Record 2-0   W/L 2.0")

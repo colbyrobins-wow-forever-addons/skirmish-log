@@ -9,5 +9,7 @@
 - Click a player to open a fight window: their fights on the left, and the
   chosen fight's attacks with damage per attack and DPS on the right. A
   timeline view shows every cast, hit, crit, and dodge.
+- Shows players' first name and surname together where the client provides
+  the surname.
 - Warns in chat, with a sound, when a player who has beaten you is near.
 - Keeps records per zone until you clear them with the **Clear** button.

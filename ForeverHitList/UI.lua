@@ -55,7 +55,7 @@ local function ShowPlayerTooltip(row)
     local player = entry.player
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     local r, g, b = addon.ClassColor(player.classFile)
-    GameTooltip:AddLine(addon.PlayerKey(player.name, player.realm), r, g, b)
+    GameTooltip:AddLine(addon.PlayerKey(addon.DisplayName(player), player.realm), r, g, b)
     local identity = {"Level " .. addon.FormatLevel(player.level)}
     if player.race then identity[#identity + 1] = player.race end
     if player.class then identity[#identity + 1] = player.class end
@@ -140,7 +140,7 @@ end
 
 local function RowText(entry, now)
     local player = entry.player
-    local text = addon.FormatLevel(player.level) .. "  " .. player.name
+    local text = addon.FormatLevel(player.level) .. "  " .. addon.DisplayName(player)
     if addon.tracker and addon.tracker:Get(entry.key) then
         text = "|cffffd100>|r " .. text
     end

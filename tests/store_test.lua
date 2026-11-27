@@ -53,6 +53,14 @@ local frosty = db.zones.Ashenvale.players["Frosty-Other"]
 assert(#frosty.encounters == addon.MAX_ENCOUNTERS and frosty.wins == addon.MAX_ENCOUNTERS + 5)
 assert(frosty.encounters[1].ended == 1000 + addon.MAX_ENCOUNTERS + 5)
 
+-- A surname seen later is added to every zone's record of that player.
+assert(addon.LearnSurname(db, "Stabby", "Brood"))
+assert(db.zones.Duskwood.players.Stabby.surname == "Brood" and db.zones.Westfall.players.Stabby.surname == "Brood")
+assert(not addon.LearnSurname(db, "Stabby", "Brood"), "No change the second time")
+assert(not addon.LearnSurname(db, "Stabby", "") and not addon.LearnSurname(db, "Nobody", "X"))
+addon.RecordEncounter(db, "Duskwood", {key = "Stabby", name = "Stabby"}, {outcome = "win", ended = 500})
+assert(db.zones.Duskwood.players.Stabby.surname == "Brood", "A sighting without the surname keeps it")
+
 addon.ClearZone(db, "Duskwood")
 assert(db.zones.Duskwood == nil and db.zones.Westfall ~= nil, "Clearing one zone keeps others")
 addon.ClearAll(db)

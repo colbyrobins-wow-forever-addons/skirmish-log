@@ -9,6 +9,10 @@ shows up you get a warning.
 - **One row per enemy player** in the current zone, newest fight on top: level,
   name, class-colored bar, your record against them (wins-losses), W/L ratio,
   and how long ago you last fought.
+- **Both names**: Forever surnames are shown with the first name ("Hyperion
+  Brood") wherever the client shows them on the unit's tooltip or nameplate.
+  A surname seen later is added to older records. `/fhl name` with a player
+  targeted shows where their name can be read.
 - **Win, loss, or draw.** They die while you are alive: a win. You die: a loss.
   Combat ends with nobody dead: a draw.
 - **Fight details on hover**: race and class, full record, your last five fights
@@ -40,6 +44,7 @@ shows up you get a warning.
 | `/fhl alerts on\|off` | Turn the rival warning on or off |
 | `/fhl sound on\|off` | Turn the warning sound on or off |
 | `/fhl status` | Show what this client lets the addon see |
+| `/fhl name` | Check where your target's full name (with surname) can be read |
 
 ## How fights are detected
 
