@@ -128,7 +128,22 @@ local npc = addon.MeterFight({onThem = OnThem({{"Me", 300}, {"Guard", 50}}),
     mine = Raw(true, 900, {{name = "Fireball", amount = 900}}),
     taken = Raw(true, 1100, {{name = "Bite", amount = 400, unit = "Wolf"},
         {name = "Sinister Strike", amount = 700, unit = "Stabby Brood"}})}, "Stabby", "Me")
-assert(npc.done.total == 300 and #npc.done.spells == 1 and npc.done.spells[1].name == "Your attacks")
+assert(npc.done.total == 300 and #npc.done.spells == 1 and npc.done.spells[1].name == "Fireball" and npc.done.estimated)
+-- You also hit an NPC: spells cast only at it are dropped, the rest scaled to the exact total.
+local mixed = addon.MeterFight({onThem = OnThem({{"Me", 600}}),
+    mine = Raw(true, 1500, {{id = 116, name = "Frostbolt", amount = 600}, {id = 133, name = "Fireball", amount = 600},
+        {id = 6603, name = "Auto Attack", amount = 300}}),
+    taken = Raw(false, 0)}, "Stabby", "Me", {at = {[116] = 2}, elsewhere = {[133] = 3, [116] = 1}})
+assert(mixed.done.total == 600 and mixed.done.estimated and #mixed.done.spells == 2)
+assert(mixed.done.spells[1].name == "Frostbolt" and mixed.done.spells[1].amount == 400)
+assert(mixed.done.spells[2].name == "Auto Attack" and mixed.done.spells[2].amount == 200, "Melee is never cast; it stays")
+local mixedLines = addon.EncounterParseLines({duration = 10, meter = mixed})
+assert(mixedLines[2].tooltip[1]:find("estimated"))
+-- Every spell went only to other targets: one bar with the exact total.
+local elsewhere = addon.MeterFight({onThem = OnThem({{"Me", 100}}),
+    mine = Raw(true, 900, {{id = 133, name = "Fireball", amount = 900}}), taken = Raw(false, 0)},
+    "Stabby", "Me", {at = {}, elsewhere = {[133] = 1}})
+assert(#elsewhere.done.spells == 1 and elsewhere.done.spells[1].name == "Your attacks" and not elsewhere.done.estimated)
 assert(npc.taken.total == 700 and #npc.taken.spells == 1 and npc.taken.spells[1].name == "Sinister Strike")
 -- All your damage went to them: your spells are the breakdown.
 local solo = addon.MeterFight({onThem = OnThem({{"Me", 1000}}),

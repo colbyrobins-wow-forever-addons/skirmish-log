@@ -49,7 +49,7 @@ function Tracker:Engage(enemy, now, zone, clock)
         encounter = {enemy = {}, started = now, zone = zone, clock = clock,
             damageTaken = 0, damageDone = 0, hitsTaken = 0, hitsDone = 0,
             biggestTaken = 0, biggestDone = 0, critsTaken = 0, critsDone = 0,
-            spells = {}, mySpells = {}, events = {}, eventsDropped = 0}
+            spells = {}, mySpells = {}, events = {}, eventsDropped = 0, castAt = {}, castElsewhere = {}}
         self.active[enemy.key] = encounter
     end
     addon.UpdateIdentity(encounter.enemy, enemy)
@@ -143,6 +143,17 @@ function Tracker:AddMySpell(name, clock)
     for _, encounter in pairs(self.active) do AddSpell(encounter, "mySpells", "mycast", name, clock) end
 end
 
+-- Counts each spell you cast by what you were targeting: at this fight's
+-- enemy (`castAt`) or at anything else (`castElsewhere`). `targetKey` is the
+-- enemy player key of your target, or nil.
+function Tracker:AddMyCastTarget(spellID, targetKey)
+    if type(spellID) ~= "number" then return end
+    for key, encounter in pairs(self.active) do
+        local field = key == targetKey and "castAt" or "castElsewhere"
+        encounter[field][spellID] = (encounter[field][spellID] or 0) + 1
+    end
+end
+
 local FIELDS = {"hitsTaken", "hitsDone", "biggestTaken", "biggestDone", "critsTaken", "critsDone"}
 
 local function Result(encounter, outcome, now, myLevel)
@@ -155,6 +166,8 @@ local function Result(encounter, outcome, now, myLevel)
         damageDone = math.floor(encounter.damageDone),
         spells = encounter.spells,
         mySpells = encounter.mySpells,
+        castAt = encounter.castAt,
+        castElsewhere = encounter.castElsewhere,
         events = encounter.events,
         eventsDropped = encounter.eventsDropped > 0 and encounter.eventsDropped or nil,
         enemyLevel = encounter.enemy.level,

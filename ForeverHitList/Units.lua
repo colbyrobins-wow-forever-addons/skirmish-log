@@ -270,7 +270,7 @@ end
 
 -- Reads one fight's damage from sessions `first`..`last`. Returns the meter
 -- data, or nil and "restricted" (try again), "empty", "unavailable", or "error".
-function addon.ReadMeterFight(first, last, enemy)
+function addon.ReadMeterFight(first, last, enemy, casts)
     if not addon.MeterAvailable() then return nil, "unavailable" end
     first = math.max(1, first or 1, (last or 0) - MAX_SESSIONS + 1)
     local function Empty() return {found = false, total = 0, spells = {}} end
@@ -280,7 +280,7 @@ function addon.ReadMeterFight(first, last, enemy)
         for id = first, last or 0 do ReadSession(id, enemy, me, raw) end
     end)
     if not ok then return nil, problem == RESTRICTED and "restricted" or "error" end
-    return addon.MeterFight(raw, enemy.name, (Call(UnitName, "player")))
+    return addon.MeterFight(raw, enemy.name, (Call(UnitName, "player")), casts)
 end
 
 local function Shown(value)

@@ -128,7 +128,7 @@ local function Collapse(spells, keep)
         if amount > 0 and (keep == nil or keep(spell)) then
             local row = byName[spell.name]
             if not row then
-                row = {name = spell.name, amount = 0, icon = spell.icon}
+                row = {name = spell.name, amount = 0, icon = spell.icon, id = spell.id}
                 byName[spell.name] = row
                 list[#list + 1] = row
             end
@@ -147,7 +147,9 @@ end
 -- (`unit` names the attacker), so your total on them comes from there. Your
 -- own damage-done spells give the breakdown when they can be tied to them:
 -- spells whose `unit` is that player, or all of them when your whole damage
--- that fight matches your damage on them. Otherwise one "Your attacks" bar.
+-- that fight matches your damage on them. Otherwise (you also hit something
+-- else) your spells minus those you cast only at other targets, scaled to
+-- your exact total on them; or one "Your attacks" bar if none are left.
 -- Damage taken keeps your damage-taken spells whose attacker is that player.
 local TOLERANCE = 0.02
 
@@ -162,7 +164,26 @@ local function AnyUnit(spells)
     return false
 end
 
-local function DoneSide(raw, enemyName, myName)
+-- Your spells this fight without those cast only at other targets (spells
+-- never cast, such as melee and procs, stay), scaled to add up to `total`.
+local function ScaledSplit(spells, casts, total)
+    local at = casts and casts.at or {}
+    local elsewhere = casts and casts.elsewhere or {}
+    local function Kept(spell)
+        return not (spell.id and (elsewhere[spell.id] or 0) > 0 and (at[spell.id] or 0) == 0)
+    end
+    local kept, sum = Collapse(spells, Kept)
+    if sum <= 0 then return {} end
+    local scaled, given = {}, 0
+    for index, spell in ipairs(kept) do
+        local amount = index == #kept and math.max(0, total - given) or math.floor(spell.amount * total / sum + 0.5)
+        given = given + amount
+        scaled[#scaled + 1] = {name = spell.name, icon = spell.icon, amount = amount}
+    end
+    return scaled
+end
+
+local function DoneSide(raw, enemyName, myName, casts)
     if not raw.onThem.found then return nil end
     local total = raw.onThem.total
     if AnyUnit(raw.onThem.spells) then
@@ -175,12 +196,16 @@ local function DoneSide(raw, enemyName, myName)
         and math.abs(raw.mine.total - total) <= math.max(1, total * TOLERANCE) then
         spells = Collapse(raw.mine.spells)
     end
-    if #spells == 0 then spells = {{name = "Your attacks", amount = total}} end
-    return {total = total, spells = spells}
+    local estimated = false
+    if #spells == 0 and raw.mine.found then
+        spells, estimated = ScaledSplit(raw.mine.spells, casts, total), true
+    end
+    if #spells == 0 then spells, estimated = {{name = "Your attacks", amount = total}}, false end
+    return {total = total, spells = spells, estimated = estimated or nil}
 end
 
-function addon.MeterFight(raw, enemyName, myName)
-    local meter = {done = DoneSide(raw, enemyName, myName)}
+function addon.MeterFight(raw, enemyName, myName, casts)
+    local meter = {done = DoneSide(raw, enemyName, myName, casts)}
     local taken, takenSum = Collapse(raw.taken.spells, NameIs(enemyName))
     if #taken > 0 then meter.taken = {total = takenSum, spells = taken} end
     if not (meter.done or meter.taken) then return nil, "empty" end
@@ -190,7 +215,8 @@ end
 local function MeterSide(encounter, data)
     local list = {}
     for _, spell in ipairs(data.spells or {}) do
-        list[#list + 1] = {name = spell.name, amount = spell.amount, icon = spell.icon, meter = true}
+        list[#list + 1] = {name = spell.name, amount = spell.amount, icon = spell.icon, meter = true,
+            split = data.estimated}
     end
     local total = math.max(Number(data.total), 0)
     table.sort(list, function(a, b)
@@ -217,6 +243,10 @@ function addon.BuildParse(encounter)
 end
 
 local function BarTooltip(row)
+    if row.split then
+        return {"Total from the client's damage meter. You also hit other targets, so the split"
+            .. " between spells is estimated from your spells this fight."}
+    end
     if row.meter then return {"From the client's damage meter."} end
     if row.untracked then return {"Damage counted in the total but not in the saved timeline."} end
     local tooltip = {row.hits .. " hits, " .. row.crits .. " crits ("

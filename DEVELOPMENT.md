@@ -26,6 +26,21 @@ kit does not exist yet; create it during the first release preparation.
 CurseForge upload needs `## X-Curse-Project-ID` in the TOC and the
 `CF_API_TOKEN` repository secret; neither is set up.
 
+## 2026-11-27: Split damage dealt by spell when you also hit others
+
+- In game (user): a fight showed one "Your attacks" bar (your whole damage
+  did not match your damage on them).
+- Now each of your casts during a fight is counted by target (`castAt`,
+  `castElsewhere`, by spell ID, saved with the fight). When the totals do not
+  match, your meter `DamageDone` spells minus those cast only at other
+  targets (spells never cast, such as melee and procs, stay) are scaled to
+  your exact total on them; `meter.done.estimated` is set and the bar tooltip
+  says the split is estimated. "Your attacks" remains only if nothing is left.
+- Limits: a proc or melee that only hit an NPC still counts toward the split;
+  a meter spell ID that differs from the cast's ID is kept.
+- Local: checks pass. `/reload` loads it. Fights saved before this have no
+  cast targets and scale all your spells.
+
 ## 2026-11-27: Meter data seen in game
 
 - In game: damage taken now works. `/fhl meter` after a fight (session 101):

@@ -69,7 +69,8 @@ function addon.ReadPendingMeter()
     local changed = false
     for index = #pendingMeter, 1, -1 do
         local pending = pendingMeter[index]
-        local meter, problem = addon.ReadMeterFight(pending.from, pending.to, pending.enemy)
+        local meter, problem = addon.ReadMeterFight(pending.from, pending.to, pending.enemy,
+            {at = pending.encounter.castAt, elsewhere = pending.encounter.castElsewhere})
         if meter then
             addon.ApplyMeter(pending.encounter, meter)
             changed = true
@@ -338,7 +339,10 @@ function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, castGUID, spellID)
             myCasts[target.key] = {at = time(), harmful = addon.SpellHarmful(spellID)}
             Observe("target", target, time())
         end
-        if tracker:Count() > 0 and spellID then tracker:AddMySpell(addon.SpellName(spellID), GetTime()) end
+        if tracker:Count() > 0 and spellID then
+            tracker:AddMySpell(addon.SpellName(spellID), GetTime())
+            tracker:AddMyCastTarget(spellID, target and target.key)
+        end
         return
     end
     local enemy = addon.ReadEnemy(unit)

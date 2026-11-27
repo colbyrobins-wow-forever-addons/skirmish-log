@@ -104,4 +104,17 @@ local capped = long:PlayerDied(9)[1].encounter
 assert(#capped.events == addon.MAX_EVENTS and capped.eventsDropped == 7)
 assert(capped.hitsTaken == addon.MAX_EVENTS + 7 and capped.damageTaken == (addon.MAX_EVENTS + 7) * 10)
 
+-- Your casts are counted by target, for splitting the meter's damage.
+local castTracker = addon.Tracker.New()
+castTracker:Engage({key = "A", name = "A"}, 1, "Zone", 1)
+castTracker:Engage({key = "B", name = "B"}, 1, "Zone", 1)
+castTracker:AddMyCastTarget(116, "A")
+castTracker:AddMyCastTarget(116, "A")
+castTracker:AddMyCastTarget(133, nil)
+castTracker:AddMyCastTarget("x", "A")
+local castA = castTracker:Get("A")
+assert(castA.castAt[116] == 2 and castA.castElsewhere[133] == 1 and castTracker:Get("B").castElsewhere[116] == 2)
+local castResult = castTracker:Finish("A", "win", 5, 30)
+assert(castResult.encounter.castAt[116] == 2, "Saved with the fight")
+
 print("tracker tests passed")
