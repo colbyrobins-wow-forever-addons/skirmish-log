@@ -26,6 +26,16 @@ kit does not exist yet; create it during the first release preparation.
 CurseForge upload needs `## X-Curse-Project-ID` in the TOC and the
 `CF_API_TOKEN` repository secret; neither is set up.
 
+## 2026-11-26: Test session setup (junction)
+
+- Base commit `ca0a816`; `git status --short` clean apart from this entry.
+- The client folder had no `ForeverHitList` folder, so no backup was needed.
+  Created the junction
+  `C:/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns/ForeverHitList`
+  -> `<repository>/ForeverHitList`; all 9 files match by SHA-256 through it.
+- The client was running when the link was made; restart it to load the addon.
+- Checklist: see the first build entry below. In-game acceptance pending.
+
 ## 2026-11-26: First build
 
 - New addon: per-zone list of enemy players fought, newest first, with level,
