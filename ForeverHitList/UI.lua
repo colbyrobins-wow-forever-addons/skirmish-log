@@ -93,7 +93,7 @@ local function ShowPlayerTooltip(row)
         end
     end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("Click for every fight and its combat data.", 0.4, 0.8, 1)
+    GameTooltip:AddLine("Click to open every fight and its damage breakdown.", 0.4, 0.8, 1)
     GameTooltip:Show()
 end
 
@@ -152,8 +152,8 @@ local function RowText(entry, now)
 end
 
 function addon.RefreshUI()
-    if not window or not window:IsShown() then return end
     if addon.RenderDetail then addon.RenderDetail() end
+    if not window or not window:IsShown() then return end
     local now = Now()
     local zone = addon.ViewedZone()
     local list = addon.SortedPlayers(db, zone)

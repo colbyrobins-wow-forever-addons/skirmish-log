@@ -26,6 +26,18 @@ kit does not exist yet; create it during the first release preparation.
 CurseForge upload needs `## X-Curse-Project-ID` in the TOC and the
 `CF_API_TOKEN` repository secret; neither is set up.
 
+## 2026-11-26: Fight window
+
+- Clicking a player now opens a centered, movable 640x400 window instead of a
+  panel beside the list: fights on the left (newest first, open one marked),
+  the chosen fight's attack breakdown on the right, timeline one click away.
+  Escape (`UISpecialFrames`) or `x` closes it; clicking another row switches
+  player. It refreshes after new fights even with the list hidden, and closes
+  when its player is cleared.
+- No new files; `/reload` loads it. Local: checks pass (five suites).
+  In game, pending: window opens centered above other UI, both panes scroll,
+  Escape closes it.
+
 ## 2026-11-26: Damage breakdown (parse) view
 
 - Opening a fight now shows a Details-style breakdown: damage dealt and taken

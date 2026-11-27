@@ -31,14 +31,17 @@ local player = {name = "Stabby", level = 32, class = "Rogue", wins = 1, losses =
 assert(addon.PlayerTitle(player) == "Stabby  32  Rogue")
 assert(addon.PlayerTitle({name = "Who"}) == "Who  ??")
 
--- The list: one clickable line per fight, newest first.
-local list = addon.EncounterListLines(player)
-assert(list[1].kind == "header" and list[1].text:find("1%-1, 2 draws") and list[1].right == "W/L 1.0")
-assert(list[3].encounter == fight and list[4].encounter == older and #list == 4)
-assert(list[3].text:find("Lost") and list[3].right:find("14s") and list[3].right:find("taken 1.5k"))
-assert(list[4].text:find("Won") and list[4].right:find("1m 10s") and list[4].right:find("dealt 2.0k"))
-local none = addon.EncounterListLines({name = "X", wins = 0, losses = 0, draws = 0, encounters = {}})
-assert(#none == 2 and none[2].text:find("No fights"))
+assert(addon.RecordText(player) == "Record 1-1, 2 draws   W/L 1.0")
+assert(addon.RecordText({wins = 2, losses = 0, draws = 0}) == "Record 2-0   W/L 2.0")
+
+-- The fight window's left pane: one clickable line per fight, newest first,
+-- with the open fight marked.
+local list = addon.FightLines(player, older)
+assert(#list == 2 and list[1].encounter == fight and list[2].encounter == older)
+assert(list[1].text:find("Lost") and list[1].right == "14s" and not list[1].selected)
+assert(list[2].text:find("Won") and list[2].right == "1m 10s" and list[2].selected)
+local none = addon.FightLines({name = "X", wins = 0, losses = 0, draws = 0, encounters = {}})
+assert(#none == 1 and none[1].text:find("No fights") and not none[1].encounter)
 
 -- One fight's combat data.
 local detail = Joined(addon.EncounterDetailLines(player, fight, false))

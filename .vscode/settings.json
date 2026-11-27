@@ -19,6 +19,7 @@
         "DEFAULT_CHAT_FRAME",
         "SOUNDKIT",
         "RAID_CLASS_COLORS",
-        "UNKNOWNOBJECT"
+        "UNKNOWNOBJECT",
+        "UISpecialFrames"
     ]
 }

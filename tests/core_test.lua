@@ -44,6 +44,7 @@ UIParent = NewWidget()
 GameTooltip = NewWidget()
 DEFAULT_CHAT_FRAME = {AddMessage = function(_, text) messages[#messages + 1] = text end}
 SlashCmdList = {}
+UISpecialFrames = {}
 SOUNDKIT = {RAID_WARNING = 1}
 PlaySound = function() sounds = sounds + 1 end
 RAID_CLASS_COLORS = {ROGUE = {r = 1, g = 0.96, b = 0.41}}
@@ -327,53 +328,64 @@ GameTooltip.lines = {}
 addon.rows[1].scripts.OnEnter(addon.rows[1])
 local tooltip = table.concat(GameTooltip.lines, "\n")
 assert(tooltip:find("Stabby") and tooltip:find("W/L ratio") and tooltip:find("Won"))
-assert(tooltip:find("Click for every fight"))
+assert(tooltip:find("Click to open every fight"))
 
--- Clicking a player opens their fights; clicking a fight shows its combat data.
+-- Clicking a player opens the fight window: fights on the left, the chosen
+-- fight's attacks and damage on the right.
 local westFight = db.zones.Westfall.players.Stabby.encounters[1]
 assert(westFight.damageDone == 250 and westFight.hitsDone == 1, "A hit seen on two unit tokens counts once")
 assert(westFight.critsDone == 1 and westFight.events[1].t == 0.4)
-local function PanelText()
+local function PaneText(pane)
     local parts = {}
-    for _, line in ipairs(addon.detailLines) do
+    for _, line in ipairs(pane.lines) do
         if line.shown and line.spec then parts[#parts + 1] = line.left.text .. " | " .. line.right.text end
     end
     return table.concat(parts, "\n")
 end
+local function PaneLine(pane, test)
+    for _, line in ipairs(pane.lines) do
+        if line.shown and line.spec and test(line.spec) then return line end
+    end
+end
 addon.rows[1].scripts.OnClick(addon.rows[1])
-local panel = addon.detailPanel
-assert(panel and panel.shown and panel.title.text:find("Stabby") and not panel.back.shown)
-assert(PanelText():find("Record 1%-0"))
-local fightLine
-for _, line in ipairs(addon.detailLines) do
-    if line.shown and line.spec and line.spec.encounter then fightLine = fightLine or line end
-end
-assert(fightLine and fightLine.spec.encounter == westFight)
-fightLine.scripts.OnClick(fightLine)
--- A fight opens on its damage breakdown, with class-colored bars.
-local parseText = PanelText()
-assert(panel.back.shown and parseText:find("Won|r vs Stabby"))
+local detail = addon.detailWindow
+local listPane, mainPane = addon.detailPanes.list, addon.detailPanes.main
+assert(detail and detail.shown and detail.title.text:find("Stabby"))
+assert(detail.record.text:find("Record 1%-0") and detail.record.text:find("Westfall"))
+assert(UISpecialFrames[#UISpecialFrames] == "ForeverHitListDetail", "Escape closes the fight window")
+local firstFight = listPane.lines[1]
+assert(firstFight.spec.encounter == westFight and firstFight.selectedTexture.shown, "Newest fight opens first")
+-- The main pane lists attacks with damage per attack, as class-colored bars.
+local parseText = PaneText(mainPane)
+assert(parseText:find("Won|r vs Stabby"))
 assert(parseText:find("Damage dealt | 250  %(") and parseText:find("Auto attack / other | 250  100.0%%"))
-local barLine, timelineLine
-for _, line in ipairs(addon.detailLines) do
-    if line.shown and line.spec and line.spec.kind == "bar" then barLine = barLine or line end
-    if line.shown and line.spec and line.spec.mode == "timeline" then timelineLine = line end
-end
-assert(barLine and barLine.bar.shown and barLine.bar.width > 300)
+local barLine = PaneLine(mainPane, function(spec) return spec.kind == "bar" end)
+assert(barLine and barLine.bar.shown and barLine.bar.width > 350)
 GameTooltip.lines = {}
 barLine.scripts.OnEnter(barLine)
 assert(table.concat(GameTooltip.lines, "\n"):find("1 hits, 1 crits"))
+local timelineLine = PaneLine(mainPane, function(spec) return spec.mode == "timeline" end)
 timelineLine.scripts.OnClick(timelineLine)
-local detailText = PanelText()
+local detailText = PaneText(mainPane)
 assert(detailText:find("Timeline"), "The link opens the timeline")
 assert(detailText:find("Damage dealt | 250") and detailText:find("1 hits, biggest 250, 1 crits"))
 assert(detailText:find("crit") and detailText:find(": dodge") and detailText:find(": parry"))
-panel.back.scripts.OnClick(panel.back)
-assert(not panel.back.shown and PanelText():find("Click a fight"))
+firstFight.scripts.OnClick(firstFight)
+assert(PaneText(mainPane):find("Damage taken"), "Picking a fight shows its breakdown again")
+
+-- With several fights, clicking one in the left pane opens it.
+addon.ShowPlayerDetail("Duskwood", "Stabby")
+local dusk = db.zones.Duskwood.players.Stabby.encounters
+assert(#dusk >= 3 and listPane.lines[1].spec.encounter == dusk[1] and detail.record.text:find("Duskwood"))
+local second = listPane.lines[2]
+second.scripts.OnClick(second)
+assert(second.selectedTexture.shown and not listPane.lines[1].selectedTexture.shown)
+local secondOutcome = addon.OUTCOME_TEXT[dusk[2].outcome]
+assert(PaneText(mainPane):find(secondOutcome .. "|r vs Stabby", 1, true))
+detail.close.scripts.OnClick(detail.close)
+assert(not detail.shown)
 addon.rows[1].scripts.OnClick(addon.rows[1])
-assert(not panel.shown, "Clicking the same player again closes the panel")
-addon.rows[1].scripts.OnClick(addon.rows[1])
-assert(panel.shown)
+assert(detail.shown and detail.record.text:find("Westfall"), "Clicking a row switches the window to that player")
 
 -- 8. Clear needs a second click; the first click alone keeps everything.
 local clear = addon.window.clear
@@ -384,7 +396,7 @@ clear.scripts.OnClick(clear)
 assert(db.zones.Westfall, "A slow second click only asks again")
 clear.scripts.OnClick(clear)
 assert(db.zones.Westfall == nil and db.zones.Duskwood, "Clear removes only the viewed zone")
-assert(not panel.shown, "The panel closes when its player is cleared")
+assert(not detail.shown, "The fight window closes when its player is cleared")
 assert(clear.text.text == "Clear" and Find("Cleared records for Westfall"))
 shift = true
 clear.scripts.OnClick(clear)

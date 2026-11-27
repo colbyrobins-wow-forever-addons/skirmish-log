@@ -9,5 +9,5 @@ read_globals = {
     "UnitExists", "UnitIsPlayer", "UnitCanAttack", "UnitName", "UnitClass", "UnitLevel",
     "UnitRace", "UnitGUID", "UnitIsDeadOrGhost", "UnitIsUnit", "UnitAffectingCombat",
     "UNKNOWNOBJECT", "C_Spell", "GetSpellInfo", "IsHarmfulSpell", "GetRealZoneText", "GetZoneText",
-    "RAID_CLASS_COLORS", "CUSTOM_CLASS_COLORS", "CombatLogGetCurrentEventInfo",
+    "RAID_CLASS_COLORS", "CUSTOM_CLASS_COLORS", "CombatLogGetCurrentEventInfo", "UISpecialFrames",
 }

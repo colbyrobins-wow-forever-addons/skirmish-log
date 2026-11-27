@@ -26,21 +26,23 @@ function addon.PlayerTitle(player)
     return table.concat(parts, "  ")
 end
 
-function addon.EncounterListLines(player)
-    local lines = {}
+function addon.RecordText(player)
     local record = "Record " .. addon.FormatRecord(player.wins, player.losses)
     if player.draws > 0 then record = record .. ", " .. player.draws .. " draws" end
-    Add(lines, record, "W/L " .. addon.FormatRatio(player.wins, player.losses), "header")
+    return record .. "   W/L " .. addon.FormatRatio(player.wins, player.losses)
+end
+
+-- The fight window's left pane: one clickable line per fight, newest first.
+function addon.FightLines(player, selected)
+    local lines = {}
     if #player.encounters == 0 then
         Add(lines, "No fights saved.", nil, "dim")
         return lines
     end
-    Add(lines, "Click a fight to see its combat data.", nil, "dim")
     for _, encounter in ipairs(player.encounters) do
         Add(lines, date("%m/%d %H:%M", encounter.ended or 0) .. "  " .. addon.OutcomeText(encounter.outcome),
-            addon.FormatDuration(encounter.duration) .. "   taken " .. addon.FormatNumber(encounter.damageTaken)
-                .. "  dealt " .. addon.FormatNumber(encounter.damageDone),
-            "text", encounter)
+            addon.FormatDuration(encounter.duration), "text", encounter)
+        lines[#lines].selected = encounter == selected
     end
     return lines
 end

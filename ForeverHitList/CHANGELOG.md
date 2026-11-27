@@ -6,8 +6,8 @@
   zone, newest first, with level, class, wins-losses, and W/L ratio.
 - Records each fight as a win, loss, or draw, with length, damage taken and
   dealt, and spells cast by both sides. Hover a row for details.
-- Click a player for all your fights with them, and a fight for a meter-style
-  damage breakdown: damage dealt and taken by spell, with DPS. A timeline view
-  shows every cast, hit, crit, and dodge.
+- Click a player to open a fight window: their fights on the left, and the
+  chosen fight's attacks with damage per attack and DPS on the right. A
+  timeline view shows every cast, hit, crit, and dodge.
 - Warns in chat, with a sound, when a player who has beaten you is near.
 - Keeps records per zone until you clear them with the **Clear** button.
