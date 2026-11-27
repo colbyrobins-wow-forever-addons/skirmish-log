@@ -238,8 +238,8 @@ local function Spells(sessionID, meterType, source)
             name = addon.SpellName(id) or (id and ("Spell " .. tostring(id))) or "Other",
             icon = addon.SpellIcon(id),
             amount = Open(spell.totalAmount),
-            unit = Open(details.unitName),
-            pet = Open(spell.creatureName),
+            unit = Text(Open(details.unitName)), -- blank when the meter has no name
+            pet = Text(Open(spell.creatureName)),
         }
     end
     return list

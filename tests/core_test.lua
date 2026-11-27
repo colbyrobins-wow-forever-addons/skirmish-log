@@ -504,6 +504,8 @@ meterData["4:0"] = {combatSources = {{name = "Me", sourceGUID = "Player-0", tota
 meterSpells["4:0:Player-0"] = {combatSpells = {{spellID = 116, totalAmount = 1000, combatSpellDetails = {unitName = "Stabby"}},
     {spellID = 6603, totalAmount = 300, combatSpellDetails = {unitName = "Stabby"}}}}
 meterData["4:7"] = {combatSources = {{name = "Me", sourceGUID = "Player-0", totalAmount = 1500, isLocalPlayer = true}}}
+-- On this client your damage-done spells come with a blank target name.
+for _, spell in ipairs(meterSpells["4:0:Player-0"].combatSpells) do spell.combatSpellDetails.unitName = "" end
 meterSpells["4:7:Player-0"] = {combatSpells = {
     {spellID = 1752, totalAmount = 700, combatSpellDetails = {unitName = "Stabby"}},
     {spellID = 6603, totalAmount = 500, combatSpellDetails = {unitName = "Ogre"}},

@@ -26,6 +26,19 @@ kit does not exist yet; create it during the first release preparation.
 CurseForge upload needs `## X-Curse-Project-ID` in the TOC and the
 `CF_API_TOKEN` repository secret; neither is set up.
 
+## 2026-11-27: Meter data seen in game
+
+- In game: damage taken now works. `/fhl meter` after a fight (session 101):
+  `DamageDone` has you (14) with spell 1280346 for 14 and a
+  blank `unitName`; `EnemyDamageTaken` has the enemy (their full name,
+  with surname) with one entry, spell 0, `unitName` your own name. So the meter
+  does not name the target of your spells; the breakdown relies on your whole
+  damage matching your damage on them, and one bar was correct for that
+  fight. Also hitting an NPC still gives one "Your attacks" bar.
+- Blank meter names are now treated as missing (a blank attacker list on the
+  enemy would have counted as "not you").
+- Local: checks pass. `/reload` loads it.
+
 ## 2026-11-27: Fix meter fields (no damage taken, "Spell 0")
 
 - In game (user report): a fight saved no damage taken, and damage dealt
