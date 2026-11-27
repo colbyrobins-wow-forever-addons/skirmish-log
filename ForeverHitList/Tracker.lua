@@ -41,12 +41,15 @@ function Tracker:KeyForGUID(guid)
 end
 
 -- Starts or refreshes an encounter. Returns it and whether it is new.
-function Tracker:Engage(enemy, now, zone)
+-- `clock` (GetTime) times the fight's timeline; `now` (time) dates it.
+function Tracker:Engage(enemy, now, zone, clock)
     local encounter = self.active[enemy.key]
     local isNew = not encounter
     if isNew then
-        encounter = {enemy = {}, started = now, zone = zone, damageTaken = 0,
-            damageDone = 0, spells = {}, mySpells = {}}
+        encounter = {enemy = {}, started = now, zone = zone, clock = clock,
+            damageTaken = 0, damageDone = 0, hitsTaken = 0, hitsDone = 0,
+            biggestTaken = 0, biggestDone = 0, critsTaken = 0, critsDone = 0,
+            spells = {}, mySpells = {}, events = {}, eventsDropped = 0}
         self.active[enemy.key] = encounter
     end
     addon.UpdateIdentity(encounter.enemy, enemy)
@@ -69,54 +72,96 @@ function Tracker:Latest()
     return latest
 end
 
+addon.MAX_EVENTS = 60
+
+-- Adds a timeline entry, timed in tenths of a second from the fight's start.
+local function AddEvent(encounter, event, clock)
+    if #encounter.events >= addon.MAX_EVENTS then
+        encounter.eventsDropped = encounter.eventsDropped + 1
+        return
+    end
+    if type(clock) == "number" and type(encounter.clock) == "number" then
+        event.t = math.floor((clock - encounter.clock) * 10 + 0.5) / 10
+    end
+    encounter.events[#encounter.events + 1] = event
+end
+
 local function Amount(value)
     return type(value) == "number" and value > 0 and value or nil
 end
 
-function Tracker:AddDamageTaken(amount, sourceKey)
+local function Text(value)
+    if type(value) == "string" and value ~= "" then return value end
+end
+
+-- `detail` is optional: {clock = GetTime(), crit = true, spell = "Name"}.
+local function AddHit(encounter, side, amount, detail, kind)
+    detail = detail or {}
+    encounter["damage" .. side] = encounter["damage" .. side] + amount
+    encounter["hits" .. side] = encounter["hits" .. side] + 1
+    encounter["biggest" .. side] = math.max(encounter["biggest" .. side], math.floor(amount))
+    if detail.crit then encounter["crits" .. side] = encounter["crits" .. side] + 1 end
+    AddEvent(encounter, {kind = kind, amount = math.floor(amount), crit = detail.crit and true or nil,
+        spell = Text(detail.spell)}, detail.clock)
+end
+
+function Tracker:AddDamageTaken(amount, sourceKey, detail)
     amount = Amount(amount)
     if not amount then return end
     local encounter = self.active[sourceKey] or self:Latest()
-    if encounter then encounter.damageTaken = encounter.damageTaken + amount end
+    if encounter then AddHit(encounter, "Taken", amount, detail, "hitme") end
 end
 
-function Tracker:AddDamageDone(key, amount)
+function Tracker:AddDamageDone(key, amount, detail)
     amount = Amount(amount)
     local encounter = self.active[key]
-    if amount and encounter then encounter.damageDone = encounter.damageDone + amount end
+    if amount and encounter then AddHit(encounter, "Done", amount, detail, "hit") end
 end
 
-local function AddSpell(spells, name)
-    if type(name) == "string" and name ~= "" then spells[name] = (spells[name] or 0) + 1 end
+-- A dodge, parry, miss, and so on. With no key, it was an attack on you.
+function Tracker:AddAvoid(key, what, clock)
+    local encounter = key and self.active[key] or (not key and self:Latest())
+    if encounter and Text(what) then
+        AddEvent(encounter, {kind = key and "avoid" or "avoidme", what = what}, clock)
+    end
 end
 
-function Tracker:AddEnemySpell(key, name)
+local function AddSpell(encounter, field, kind, name, clock)
+    name = Text(name)
+    if not name then return end
+    encounter[field][name] = (encounter[field][name] or 0) + 1
+    AddEvent(encounter, {kind = kind, spell = name}, clock)
+end
+
+function Tracker:AddEnemySpell(key, name, clock)
     local encounter = self.active[key]
-    if encounter then AddSpell(encounter.spells, name) end
+    if encounter then AddSpell(encounter, "spells", "cast", name, clock) end
 end
 
 -- Your own casts are credited to every fight in progress.
-function Tracker:AddMySpell(name)
-    for _, encounter in pairs(self.active) do AddSpell(encounter.mySpells, name) end
+function Tracker:AddMySpell(name, clock)
+    for _, encounter in pairs(self.active) do AddSpell(encounter, "mySpells", "mycast", name, clock) end
 end
 
+local FIELDS = {"hitsTaken", "hitsDone", "biggestTaken", "biggestDone", "critsTaken", "critsDone"}
+
 local function Result(encounter, outcome, now, myLevel)
-    return {
-        enemy = encounter.enemy,
-        zone = encounter.zone,
-        encounter = {
-            outcome = outcome,
-            started = encounter.started,
-            ended = now,
-            duration = math.max(0, now - encounter.started),
-            damageTaken = math.floor(encounter.damageTaken),
-            damageDone = math.floor(encounter.damageDone),
-            spells = encounter.spells,
-            mySpells = encounter.mySpells,
-            enemyLevel = encounter.enemy.level,
-            myLevel = myLevel,
-        },
+    local saved = {
+        outcome = outcome,
+        started = encounter.started,
+        ended = now,
+        duration = math.max(0, now - encounter.started),
+        damageTaken = math.floor(encounter.damageTaken),
+        damageDone = math.floor(encounter.damageDone),
+        spells = encounter.spells,
+        mySpells = encounter.mySpells,
+        events = encounter.events,
+        eventsDropped = encounter.eventsDropped > 0 and encounter.eventsDropped or nil,
+        enemyLevel = encounter.enemy.level,
+        myLevel = myLevel,
     }
+    for _, field in ipairs(FIELDS) do saved[field] = encounter[field] end
+    return {enemy = encounter.enemy, zone = encounter.zone, encounter = saved}
 end
 
 function Tracker:Finish(key, outcome, now, myLevel)

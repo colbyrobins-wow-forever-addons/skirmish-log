@@ -92,6 +92,8 @@ local function ShowPlayerTooltip(row)
                 0.6, 0.6, 0.6, true)
         end
     end
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine("Click for every fight and its combat data.", 0.4, 0.8, 1)
     GameTooltip:Show()
 end
 
@@ -121,6 +123,12 @@ local function CreateRow(index)
     highlight:SetColorTexture(1, 1, 1, 0.1)
     row:SetScript("OnEnter", ShowPlayerTooltip)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    row:RegisterForClicks("LeftButtonUp")
+    row:SetScript("OnClick", function(self)
+        if self.entry and addon.ShowPlayerDetail then
+            addon.ShowPlayerDetail(addon.ViewedZone(), self.entry.key)
+        end
+    end)
     rows[index] = row
     return row
 end
@@ -145,6 +153,7 @@ end
 
 function addon.RefreshUI()
     if not window or not window:IsShown() then return end
+    if addon.RenderDetail then addon.RenderDetail() end
     local now = Now()
     local zone = addon.ViewedZone()
     local list = addon.SortedPlayers(db, zone)

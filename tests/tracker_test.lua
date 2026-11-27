@@ -73,4 +73,35 @@ tracker:Engage(rogue, 90, "Duskwood")
 assert(tracker:CombatEnded(95, true)[1].encounter.outcome == "loss")
 assert(#tracker:CombatEnded(99, false) == 0)
 
+-- Timeline and hit statistics.
+local timed = addon.Tracker.New()
+timed:Engage(rogue, 100, "Duskwood", 50.0)
+timed:AddEnemySpell("Stabby", "Cheap Shot", 50.25)
+timed:AddDamageTaken(300, nil, {clock = 50.5, crit = true, spell = "Ambush"})
+timed:AddDamageTaken(100, nil, {clock = 51})
+timed:AddAvoid(nil, "DODGE", 51.5)
+timed:AddMySpell("Frost Nova", 52)
+timed:AddDamageDone("Stabby", 450, {clock = 52.3, crit = true})
+timed:AddAvoid("Stabby", "PARRY", 53)
+timed:AddAvoid("Nobody", "PARRY", 53)
+timed:AddDamageTaken(50)
+local done = timed:EnemyDied("Stabby", 105, 30).encounter
+assert(done.hitsTaken == 3 and done.biggestTaken == 300 and done.critsTaken == 1 and done.damageTaken == 450)
+assert(done.hitsDone == 1 and done.biggestDone == 450 and done.critsDone == 1)
+local kinds = {}
+for _, event in ipairs(done.events) do kinds[#kinds + 1] = event.kind end
+assert(table.concat(kinds, ",") == "cast,hitme,hitme,avoidme,mycast,hit,avoid,hitme")
+assert(done.events[1].t == 0.3 and done.events[1].spell == "Cheap Shot", "Times round to tenths")
+assert(done.events[2].crit == true and done.events[2].spell == "Ambush" and done.events[2].amount == 300)
+assert(done.events[3].crit == nil and done.events[8].t == nil, "Hits without a clock have no time")
+assert(done.events[4].what == "DODGE" and done.eventsDropped == nil)
+
+-- The timeline is capped; totals keep counting.
+local long = addon.Tracker.New()
+long:Engage(rogue, 1, "Duskwood", 0)
+for index = 1, addon.MAX_EVENTS + 7 do long:AddDamageTaken(10, nil, {clock = index}) end
+local capped = long:PlayerDied(9)[1].encounter
+assert(#capped.events == addon.MAX_EVENTS and capped.eventsDropped == 7)
+assert(capped.hitsTaken == addon.MAX_EVENTS + 7 and capped.damageTaken == (addon.MAX_EVENTS + 7) * 10)
+
 print("tracker tests passed")

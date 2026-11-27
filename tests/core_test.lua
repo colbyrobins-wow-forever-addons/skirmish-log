@@ -94,7 +94,7 @@ UnitIsDeadOrGhost = function(token) local unit = Lookup(token); return unit and 
 UnitAffectingCombat = function(token) local unit = Lookup(token); return unit and unit.combat end
 UnitIsUnit = function(a, b) local left = Resolve(a); return left ~= nil and left == Resolve(b) end
 
-for _, file in ipairs({"Store", "Tracker", "Format", "Units", "UI", "Core"}) do
+for _, file in ipairs({"Store", "Tracker", "Format", "Units", "Report", "UI", "Detail", "Core"}) do
     assert(loadfile("ForeverHitList/" .. file .. ".lua"))("ForeverHitList", addon)
 end
 local events = frames[1]
@@ -299,8 +299,15 @@ Tick(5)
 Fire("PLAYER_DEAD")
 Tick(60)
 units.target = Rogue()
+units.nameplate4 = units.target
 Fire("UNIT_COMBAT", "player", "WOUND", "", 30, 1)
 Fire("PLAYER_REGEN_DISABLED")
+clock = clock + 0.4
+Fire("UNIT_COMBAT", "target", "WOUND", "CRITICAL", 250, 1)
+Fire("UNIT_COMBAT", "nameplate4", "WOUND", "CRITICAL", 250, 1)
+clock = clock + 0.4
+Fire("UNIT_COMBAT", "player", "DODGE", "", 0, 1)
+Fire("UNIT_COMBAT", "target", "PARRY", "", 0, 1)
 Tick(5)
 units.target.dead = true
 Fire("UNIT_HEALTH", "target")
@@ -320,6 +327,39 @@ GameTooltip.lines = {}
 addon.rows[1].scripts.OnEnter(addon.rows[1])
 local tooltip = table.concat(GameTooltip.lines, "\n")
 assert(tooltip:find("Stabby") and tooltip:find("W/L ratio") and tooltip:find("Won"))
+assert(tooltip:find("Click for every fight"))
+
+-- Clicking a player opens their fights; clicking a fight shows its combat data.
+local westFight = db.zones.Westfall.players.Stabby.encounters[1]
+assert(westFight.damageDone == 250 and westFight.hitsDone == 1, "A hit seen on two unit tokens counts once")
+assert(westFight.critsDone == 1 and westFight.events[1].t == 0.4)
+local function PanelText()
+    local parts = {}
+    for _, line in ipairs(addon.detailLines) do
+        if line.shown and line.spec then parts[#parts + 1] = line.left.text .. " | " .. line.right.text end
+    end
+    return table.concat(parts, "\n")
+end
+addon.rows[1].scripts.OnClick(addon.rows[1])
+local panel = addon.detailPanel
+assert(panel and panel.shown and panel.title.text:find("Stabby") and not panel.back.shown)
+assert(PanelText():find("Record 1%-0"))
+local fightLine
+for _, line in ipairs(addon.detailLines) do
+    if line.shown and line.spec and line.spec.encounter then fightLine = fightLine or line end
+end
+assert(fightLine and fightLine.spec.encounter == westFight)
+fightLine.scripts.OnClick(fightLine)
+local detailText = PanelText()
+assert(panel.back.shown and detailText:find("Won|r vs Stabby"))
+assert(detailText:find("Damage dealt | 250") and detailText:find("1 hits, biggest 250, 1 crits"))
+assert(detailText:find("crit") and detailText:find(": dodge") and detailText:find(": parry"))
+panel.back.scripts.OnClick(panel.back)
+assert(not panel.back.shown and PanelText():find("Click a fight"))
+addon.rows[1].scripts.OnClick(addon.rows[1])
+assert(not panel.shown, "Clicking the same player again closes the panel")
+addon.rows[1].scripts.OnClick(addon.rows[1])
+assert(panel.shown)
 
 -- 8. Clear needs a second click; the first click alone keeps everything.
 local clear = addon.window.clear
@@ -330,6 +370,7 @@ clear.scripts.OnClick(clear)
 assert(db.zones.Westfall, "A slow second click only asks again")
 clear.scripts.OnClick(clear)
 assert(db.zones.Westfall == nil and db.zones.Duskwood, "Clear removes only the viewed zone")
+assert(not panel.shown, "The panel closes when its player is cleared")
 assert(clear.text.text == "Clear" and Find("Cleared records for Westfall"))
 shift = true
 clear.scripts.OnClick(clear)

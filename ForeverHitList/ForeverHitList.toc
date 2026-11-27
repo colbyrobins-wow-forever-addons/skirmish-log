@@ -9,5 +9,7 @@ Store.lua
 Tracker.lua
 Format.lua
 Units.lua
+Report.lua
 UI.lua
+Detail.lua
 Core.lua

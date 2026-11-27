@@ -13,6 +13,11 @@ shows up you get a warning.
   Combat ends with nobody dead: a draw.
 - **Fight details on hover**: race and class, full record, your last five fights
   with length, damage taken and dealt, and the spells they and you cast most.
+- **Click a player** to open a panel with every saved fight against them.
+  **Click a fight** for its combat data: result, length, both levels, damage
+  taken and dealt (hits, biggest hit, crits), each side's spells with counts,
+  and a timeline of casts, hits, crits, dodges, parries, and misses. `<` goes
+  back to the list; clicking the player again closes the panel.
 - **Rival warning**: when a player who has beaten you appears on a nameplate,
   your target, or under your mouse, a chat warning (and a raid-warning sound)
   tells you their record against you. It repeats at most every five minutes per

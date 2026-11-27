@@ -128,7 +128,7 @@ local function Observe(unit, enemy, now, castAtMe)
         tookDamage = Recent(damaged[enemy.key], now, DAMAGE_WINDOW),
     })
     if engaged then
-        tracker:Engage(enemy, now, addon.currentZone)
+        tracker:Engage(enemy, now, addon.currentZone, GetTime())
         StartUpdates()
         Refresh()
     end
@@ -181,18 +181,23 @@ local function HandleCombatLog()
     local subevent, sourceGUID, destGUID = info[3], info[5], info[9]
     if not (Readable(subevent) and Readable(sourceGUID) and Readable(destGUID)) then return end
     local me = Call(UnitGUID, "player")
+    -- info[1] is pcall's status, so payload fields sit one index later.
     if DAMAGE_EVENTS[subevent] then
-        local amount = subevent == "SWING_DAMAGE" and info[13] or info[16]
+        local swing = subevent == "SWING_DAMAGE"
+        local amount, crit = info[swing and 13 or 16], info[swing and 19 or 22]
         if not Readable(amount) then return end
+        local spell = swing and "Melee" or info[14]
+        local detail = {clock = GetTime(), crit = Readable(crit) and crit and true or nil,
+            spell = Readable(spell) and spell or nil}
         if destGUID == me then
             local key = tracker:KeyForGUID(sourceGUID)
-            if key then tracker:AddDamageTaken(amount, key) end
+            if key then tracker:AddDamageTaken(amount, key, detail) end
         elseif sourceGUID == me then
-            tracker:AddDamageDone(tracker:KeyForGUID(destGUID), amount)
+            tracker:AddDamageDone(tracker:KeyForGUID(destGUID), amount, detail)
         end
     elseif subevent == "SPELL_CAST_SUCCESS" then
-        local key, spell = tracker:KeyForGUID(sourceGUID), info[13]
-        if key and Readable(spell) then tracker:AddEnemySpell(key, spell) end
+        local key, spell = tracker:KeyForGUID(sourceGUID), info[14]
+        if key and Readable(spell) then tracker:AddEnemySpell(key, spell, GetTime()) end
     elseif subevent == "UNIT_DIED" then
         local key = tracker:KeyForGUID(destGUID)
         if key and not addon.UnitDead("player") then
@@ -229,19 +234,42 @@ function handlers.PLAYER_DEAD()
     Save(tracker:PlayerDied(time(), addon.PlayerLevel()))
 end
 
-function handlers.UNIT_COMBAT(unit, action, _, amount)
-    if not (Readable(unit) and Readable(action)) or action ~= "WOUND" then return end
+-- The same hit can be reported for several unit tokens (target and a nameplate).
+local lastUnitHit = {}
+local function FirstHit(key, action, amount, clock)
+    local last = lastUnitHit[key]
+    if last and last.clock == clock and last.action == action and last.amount == amount then return false end
+    lastUnitHit[key] = {clock = clock, action = action, amount = amount}
+    return true
+end
+
+function handlers.UNIT_COMBAT(unit, action, flag, amount)
+    if not (Readable(unit) and Readable(action)) then return end
+    local wound, avoid = action == "WOUND", addon.AVOID_TEXT[action] ~= nil
+    if not (wound or avoid) then return end
+    amount = Readable(amount) and amount or nil
+    local clock = GetTime()
+    local detail = {clock = clock, crit = Readable(flag) and flag == "CRITICAL" or nil}
     if unit == "player" then
-        lastHitMe = time()
-        if not addon.combatLog and Readable(amount) then tracker:AddDamageTaken(amount) end
+        if wound then
+            lastHitMe = time()
+            if not addon.combatLog and amount then tracker:AddDamageTaken(amount, nil, detail) end
+        elseif not addon.combatLog then
+            tracker:AddAvoid(nil, action, clock)
+        end
         return
     end
     local enemy = addon.ReadEnemy(unit)
-    if not enemy then return end
+    if not enemy or not FirstHit(enemy.key, action, amount, clock) then return end
     local now = time()
-    damaged[enemy.key] = now
-    if not addon.combatLog and Readable(amount) then tracker:AddDamageDone(enemy.key, amount) end
+    if wound then damaged[enemy.key] = now end
     Observe(unit, enemy, now)
+    if addon.combatLog then return end
+    if wound then
+        if amount then tracker:AddDamageDone(enemy.key, amount, detail) end
+    else
+        tracker:AddAvoid(enemy.key, action, clock)
+    end
 end
 
 function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, castGUID, spellID)
@@ -254,14 +282,14 @@ function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, castGUID, spellID)
             myCasts[target.key] = {at = time(), harmful = addon.SpellHarmful(spellID)}
             Observe("target", target, time())
         end
-        if tracker:Count() > 0 and spellID then tracker:AddMySpell(addon.SpellName(spellID)) end
+        if tracker:Count() > 0 and spellID then tracker:AddMySpell(addon.SpellName(spellID), GetTime()) end
         return
     end
     local enemy = addon.ReadEnemy(unit)
     if not enemy or not FirstCast(castGUID, enemy.key, spellID) then return end
     Observe(unit, enemy, time(), addon.SameUnit(unit .. "target", "player"))
     if not addon.combatLog and Readable(spellID) then
-        tracker:AddEnemySpell(enemy.key, addon.SpellName(spellID))
+        tracker:AddEnemySpell(enemy.key, addon.SpellName(spellID), GetTime())
     end
 end
 

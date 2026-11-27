@@ -26,6 +26,22 @@ kit does not exist yet; create it during the first release preparation.
 CurseForge upload needs `## X-Curse-Project-ID` in the TOC and the
 `CF_API_TOKEN` repository secret; neither is set up.
 
+## 2026-11-26: Fight list and combat data panel
+
+- Clicking a player row opens a panel beside the window with their fights;
+  clicking a fight shows totals, hit counts, biggest hits, crits, spells, and a
+  timeline (up to 60 events per fight, times from `GetTime`).
+- Fights now also save hit counts, biggest hit, crits, avoidances, and the
+  timeline. Fights saved earlier show totals only.
+- Hits reported on two unit tokens in the same frame (target and nameplate)
+  now count once. Combat-log path: enemy spell names were read from the spell
+  ID field; fixed (not used on Forever).
+- New files `Report.lua` and `Detail.lua`: the TOC changed, so restart the
+  client; `/reload` will not load them.
+- Local: checks pass (five suites). In game, pending: panel opens and scrolls;
+  timeline entries appear; whether the client reports `CRITICAL` flags and
+  avoidance (`DODGE`, `PARRY`, `MISS`) through `UNIT_COMBAT`.
+
 ## 2026-11-26: Fix draws recorded for nearby enemies
 
 - In game (user report): a draw was recorded with an enemy player who was only
