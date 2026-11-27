@@ -1,0 +1,65 @@
+local addon = {}
+assert(loadfile("ForeverHitList/Store.lua"))("ForeverHitList", addon)
+assert(loadfile("ForeverHitList/Tracker.lua"))("ForeverHitList", addon)
+
+-- Engagement rule.
+assert(addon.IsEngaged({playerInCombat = true, unitInCombat = true, targetsMe = true}))
+assert(not addon.IsEngaged({playerInCombat = false, unitInCombat = true, targetsMe = true}))
+assert(not addon.IsEngaged({playerInCombat = true, unitInCombat = false, targetsMe = true}))
+assert(not addon.IsEngaged({playerInCombat = true, unitInCombat = true, iTargetThem = true}),
+    "Targeting a player who is busy elsewhere is not a fight")
+assert(addon.IsEngaged({playerInCombat = true, unitInCombat = true, iTargetThem = true, tookDamage = true}))
+assert(addon.IsEngaged({playerInCombat = true, unitInCombat = true, iTargetThem = true, casting = true}))
+
+local tracker = addon.Tracker.New()
+local rogue = {key = "Stabby", name = "Stabby", classFile = "ROGUE", level = 30, guid = "Player-1"}
+local warrior = {key = "Smash", name = "Smash", classFile = "WARRIOR", level = -1, guid = "Player-2"}
+local encounter, isNew = tracker:Engage(rogue, 10, "Duskwood")
+assert(isNew and encounter.started == 10 and encounter.zone == "Duskwood")
+local again, againNew = tracker:Engage({key = "Stabby", name = "Stabby", level = 31}, 12, "Elsewhere")
+assert(again == encounter and not againNew and encounter.zone == "Duskwood" and encounter.enemy.level == 31)
+assert(tracker:KeyForGUID("Player-1") == "Stabby" and tracker:KeyForGUID("x") == nil)
+
+tracker:Engage(warrior, 14, "Duskwood")
+assert(tracker:Count() == 2)
+assert(tracker:Get("Smash").enemy.level == nil, "Hidden level is not stored")
+
+-- Damage without a source goes to the most recently active fight.
+tracker:AddDamageTaken(100)
+assert(tracker:Get("Smash").damageTaken == 100)
+tracker:Touch("Stabby", 20)
+tracker:AddDamageTaken(50)
+tracker:AddDamageTaken(25, "Smash")
+tracker:AddDamageTaken(-5)
+tracker:AddDamageTaken("bad")
+assert(tracker:Get("Stabby").damageTaken == 50 and tracker:Get("Smash").damageTaken == 125)
+tracker:AddDamageDone("Stabby", 300)
+tracker:AddDamageDone("Nobody", 300)
+tracker:AddEnemySpell("Stabby", "Sinister Strike")
+tracker:AddEnemySpell("Stabby", "Sinister Strike")
+tracker:AddEnemySpell("Stabby", "")
+tracker:AddMySpell("Frostbolt")
+assert(tracker:Get("Stabby").spells["Sinister Strike"] == 2)
+assert(tracker:Get("Stabby").mySpells.Frostbolt == 1 and tracker:Get("Smash").mySpells.Frostbolt == 1)
+
+-- An enemy dying is a win for that fight only.
+local win = tracker:EnemyDied("Stabby", 40, 32)
+assert(win.encounter.outcome == "win" and win.encounter.duration == 30 and win.encounter.damageDone == 300)
+assert(win.encounter.enemyLevel == 31 and win.encounter.myLevel == 32 and win.zone == "Duskwood")
+assert(tracker:Count() == 1 and tracker:EnemyDied("Stabby", 41) == nil)
+
+-- Dying loses every fight in progress.
+tracker:Engage(rogue, 50, "Duskwood")
+local losses = tracker:PlayerDied(60)
+assert(#losses == 2 and losses[1].encounter.outcome == "loss" and losses[2].encounter.outcome == "loss")
+assert(tracker:Count() == 0)
+
+-- Combat ends with nobody dead: a draw; already dead: a loss.
+tracker:Engage(rogue, 70, "Duskwood")
+local draws = tracker:CombatEnded(80, false)
+assert(#draws == 1 and draws[1].encounter.outcome == "draw")
+tracker:Engage(rogue, 90, "Duskwood")
+assert(tracker:CombatEnded(95, true)[1].encounter.outcome == "loss")
+assert(#tracker:CombatEnded(99, false) == 0)
+
+print("tracker tests passed")

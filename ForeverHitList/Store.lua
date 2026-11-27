@@ -1,0 +1,158 @@
+-- Saved data: encounters with enemy players, grouped by zone. No client API use.
+local _, addon = ...
+
+addon.MAX_ENCOUNTERS = 25
+addon.UNKNOWN_ZONE = "Unknown zone"
+
+local function Count(value)
+    return type(value) == "number" and value >= 0 and math.floor(value) or 0
+end
+
+function addon.NormalizeDB(db)
+    if type(db) ~= "table" then db = {} end
+    if type(db.zones) ~= "table" then db.zones = {} end
+    if type(db.window) ~= "table" then db.window = {} end
+    if db.alerts == nil then db.alerts = true end
+    if db.alertSound == nil then db.alertSound = true end
+    for zone, record in pairs(db.zones) do
+        if type(zone) ~= "string" or type(record) ~= "table" then
+            db.zones[zone] = nil
+        else
+            if type(record.players) ~= "table" then record.players = {} end
+            for key, player in pairs(record.players) do
+                if type(key) ~= "string" or type(player) ~= "table" then
+                    record.players[key] = nil
+                else
+                    player.wins, player.losses, player.draws =
+                        Count(player.wins), Count(player.losses), Count(player.draws)
+                    if type(player.encounters) ~= "table" then player.encounters = {} end
+                    if type(player.name) ~= "string" then player.name = key end
+                    if type(player.last) ~= "number" then player.last = 0 end
+                end
+            end
+        end
+    end
+    db.version = 1
+    return db
+end
+
+function addon.ZoneName(zone)
+    if type(zone) == "string" and zone ~= "" then return zone end
+    return addon.UNKNOWN_ZONE
+end
+
+function addon.ZoneRecord(db, zone, create)
+    zone = addon.ZoneName(zone)
+    local record = db.zones[zone]
+    if not record and create then
+        record = {players = {}}
+        db.zones[zone] = record
+    end
+    return record, zone
+end
+
+function addon.PlayerKey(name, realm)
+    if type(realm) == "string" and realm ~= "" then return name .. "-" .. realm end
+    return name
+end
+
+-- Copies readable identity fields onto a saved player, keeping older values
+-- when the new sighting lacks them (for example, a hidden "??" level).
+function addon.UpdateIdentity(player, enemy)
+    for _, field in ipairs({"name", "realm", "class", "classFile", "race", "guid"}) do
+        if type(enemy[field]) == "string" and enemy[field] ~= "" then
+            player[field] = enemy[field]
+        end
+    end
+    if type(enemy.level) == "number" and enemy.level > 0 then
+        player.level = enemy.level
+    end
+end
+
+-- Saves a finished encounter. `encounter.outcome` is "win", "loss", or "draw".
+function addon.RecordEncounter(db, zone, enemy, encounter)
+    local record = addon.ZoneRecord(db, zone, true)
+    local player = record.players[enemy.key]
+    if not player then
+        player = {name = enemy.name, wins = 0, losses = 0, draws = 0, encounters = {}, last = 0}
+        record.players[enemy.key] = player
+    end
+    addon.UpdateIdentity(player, enemy)
+    if encounter.outcome == "win" then
+        player.wins = player.wins + 1
+    elseif encounter.outcome == "loss" then
+        player.losses = player.losses + 1
+    else
+        encounter.outcome = "draw"
+        player.draws = player.draws + 1
+    end
+    player.last = math.max(player.last or 0, encounter.ended or 0)
+    table.insert(player.encounters, 1, encounter)
+    for index = #player.encounters, addon.MAX_ENCOUNTERS + 1, -1 do
+        player.encounters[index] = nil
+    end
+    return player
+end
+
+-- Players in a zone, most recent encounter first.
+function addon.SortedPlayers(db, zone)
+    local list = {}
+    local record = addon.ZoneRecord(db, zone)
+    if not record then return list end
+    for key, player in pairs(record.players) do
+        list[#list + 1] = {key = key, player = player}
+    end
+    table.sort(list, function(a, b)
+        if a.player.last ~= b.player.last then return a.player.last > b.player.last end
+        return a.key < b.key
+    end)
+    return list
+end
+
+function addon.ZoneTotals(db, zone)
+    local totals = {players = 0, wins = 0, losses = 0, draws = 0}
+    local record = addon.ZoneRecord(db, zone)
+    if not record then return totals end
+    for _, player in pairs(record.players) do
+        totals.players = totals.players + 1
+        totals.wins = totals.wins + player.wins
+        totals.losses = totals.losses + player.losses
+        totals.draws = totals.draws + player.draws
+    end
+    return totals
+end
+
+-- Zones with saved data, alphabetical, with `current` included even if empty.
+function addon.ZoneNames(db, current)
+    local names, seen = {}, {}
+    for zone in pairs(db.zones) do
+        names[#names + 1], seen[zone] = zone, true
+    end
+    if current and not seen[current] then names[#names + 1] = current end
+    table.sort(names)
+    return names
+end
+
+-- Total record against one player across every zone.
+function addon.RivalRecord(db, key)
+    local found
+    for _, record in pairs(db.zones) do
+        local player = record.players[key]
+        if player then
+            found = found or {wins = 0, losses = 0, draws = 0, last = 0}
+            found.wins = found.wins + player.wins
+            found.losses = found.losses + player.losses
+            found.draws = found.draws + player.draws
+            if player.last >= found.last then found.last, found.player = player.last, player end
+        end
+    end
+    return found
+end
+
+function addon.ClearZone(db, zone)
+    db.zones[addon.ZoneName(zone)] = nil
+end
+
+function addon.ClearAll(db)
+    db.zones = {}
+end

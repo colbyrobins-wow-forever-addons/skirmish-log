@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: Forever Hit List
+## Notes: Records enemy players you fight in each zone - name, class, level, win/loss record, damage, and spells - and warns you when someone who beat you is near.
+## Author: Colby
+## Version: 0.1.0
+## SavedVariables: ForeverHitListDB
+
+Store.lua
+Tracker.lua
+Format.lua
+Units.lua
+UI.lua
+Core.lua

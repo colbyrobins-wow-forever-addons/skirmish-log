@@ -1,0 +1,309 @@
+-- Plays fights through the real event handlers against a stubbed client.
+local addon = {}
+local clock = 1000
+local secret = setmetatable({}, {__tostring = function() return "secret" end})
+local messages, sounds = {}, 0
+
+local Widget = {}
+local function noop() end
+local meta = {__index = function(_, key)
+    if Widget[key] then return Widget[key] end
+    if type(key) == "string" and key:match("^%u") then return noop end
+end}
+local function NewWidget()
+    return setmetatable({scripts = {}, shown = true, width = 260, height = 200, events = {}}, meta)
+end
+function Widget:SetScript(name, fn) self.scripts[name] = fn end
+function Widget:GetScript(name) return self.scripts[name] end
+function Widget:Show() self.shown = true end
+function Widget:Hide() self.shown = false end
+function Widget:SetShown(shown) self.shown = shown and true or false end
+function Widget:IsShown() return self.shown end
+function Widget:SetText(text) self.text = text end
+function Widget:GetText() return self.text end
+function Widget:SetSize(width, height) self.width, self.height = width, height end
+function Widget:SetWidth(width) self.width = width end
+function Widget:SetHeight(height) self.height = height end
+function Widget:GetWidth() return self.width end
+function Widget:GetHeight() return self.height end
+function Widget:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
+function Widget:RegisterEvent(event) self.events[event] = true end
+function Widget:UnregisterEvent(event) self.events[event] = nil end
+function Widget:CreateFontString() return NewWidget() end
+function Widget:CreateTexture() return NewWidget() end
+function Widget:AddLine(text) self.lines = self.lines or {}; self.lines[#self.lines + 1] = text end
+function Widget:AddDoubleLine(left, right) self:AddLine(left .. " | " .. right) end
+
+local frames = {}
+CreateFrame = function()
+    local widget = NewWidget()
+    frames[#frames + 1] = widget
+    return widget
+end
+UIParent = NewWidget()
+GameTooltip = NewWidget()
+DEFAULT_CHAT_FRAME = {AddMessage = function(_, text) messages[#messages + 1] = text end}
+SlashCmdList = {}
+SOUNDKIT = {RAID_WARNING = 1}
+PlaySound = function() sounds = sounds + 1 end
+RAID_CLASS_COLORS = {ROGUE = {r = 1, g = 0.96, b = 0.41}}
+UNKNOWNOBJECT = "Unknown"
+time = function() return math.floor(clock) end
+GetTime = function() return clock end
+date = os.date
+local shift = false
+IsShiftKeyDown = function() return shift end
+local zone = "Duskwood"
+GetRealZoneText = function() return zone end
+local secretValues = true
+issecretvalue = function(value) return secretValues and value == secret end
+local spellNames = {[1752] = "Sinister Strike", [116] = "Frostbolt", [133] = "Fireball"}
+C_Spell = {GetSpellName = function(id) return spellNames[id] end}
+
+-- units[token] describes what that unit token shows; `target` is the token
+-- (or "player") that unit is targeting.
+local units = {}
+local playerState = {combat = false, dead = false, level = 30}
+local function Lookup(token)
+    if token == "player" then return playerState end
+    return units[token]
+end
+local function Resolve(token)
+    if token == "player" then return "player" end
+    local base = token:match("^(.-)target$")
+    if base and base ~= "" then
+        local unit = Lookup(base)
+        return unit and unit.target
+    end
+    local unit = units[token]
+    return unit and unit.id
+end
+UnitExists = function(token) return Lookup(token) ~= nil end
+UnitIsPlayer = function(token) local unit = Lookup(token); return unit and unit.isPlayer ~= false end
+UnitCanAttack = function(_, token) local unit = units[token]; return unit and unit.hostile end
+UnitName = function(token) local unit = Lookup(token); if unit then return unit.name, unit.realm end end
+UnitClass = function(token) local unit = units[token]; if unit then return unit.class, unit.classFile end end
+UnitLevel = function(token) local unit = Lookup(token); return unit and unit.level end
+UnitRace = function(token) local unit = units[token]; return unit and unit.race end
+UnitGUID = function(token) local unit = units[token]; return unit and unit.id end
+UnitIsDeadOrGhost = function(token) local unit = Lookup(token); return unit and unit.dead end
+UnitAffectingCombat = function(token) local unit = Lookup(token); return unit and unit.combat end
+UnitIsUnit = function(a, b) local left = Resolve(a); return left ~= nil and left == Resolve(b) end
+
+for _, file in ipairs({"Store", "Tracker", "Format", "Units", "UI", "Core"}) do
+    assert(loadfile("ForeverHitList/" .. file .. ".lua"))("ForeverHitList", addon)
+end
+local events = frames[1]
+assert(events.events.ADDON_LOADED)
+local function Fire(event, ...) events.scripts.OnEvent(events, event, ...) end
+local function Tick(seconds)
+    clock = clock + seconds
+    local update = events.scripts.OnUpdate
+    if update then update(events, seconds) end
+end
+local function Find(pattern)
+    for _, text in ipairs(messages) do
+        if text:find(pattern) then return true end
+    end
+    return false
+end
+
+ForeverHitListDB = nil
+Fire("ADDON_LOADED", "Other")
+assert(addon.db == nil, "Other addons' load events are ignored")
+Fire("ADDON_LOADED", "ForeverHitList")
+local db = ForeverHitListDB
+assert(db and addon.db == db and SlashCmdList.FOREVERHITLIST and SLASH_FOREVERHITLIST1 == "/fhl")
+assert(events.events.UNIT_COMBAT and events.events.PLAYER_DEAD and events.events.NAME_PLATE_UNIT_ADDED)
+assert(addon.combatLog == false and not events.events.COMBAT_LOG_EVENT_UNFILTERED,
+    "No combat log on this client; the unit-event path is used")
+Fire("PLAYER_ENTERING_WORLD")
+assert(addon.currentZone == "Duskwood")
+
+local function Rogue()
+    return {id = "Player-1", name = "Stabby", class = "Rogue", classFile = "ROGUE", race = "Undead",
+        level = 31, hostile = true, combat = true, target = "player"}
+end
+
+-- 1. Ganked while questing: a loss, with damage and spells recorded.
+playerState.combat = true
+units.target = Rogue()
+units.nameplate1 = units.target
+units.mouseover = {id = "Creature-1", name = "Wolf", isPlayer = false, hostile = true, combat = true, target = "player"}
+units.focus = {id = "Player-9", name = "Friend", hostile = false, combat = true, target = "player"}
+Fire("PLAYER_REGEN_DISABLED")
+assert(addon.tracker:Count() == 1 and addon.tracker:Get("Stabby"), "Only the hostile player is engaged")
+Fire("UNIT_COMBAT", "player", "WOUND", "", 120, 1)
+Fire("UNIT_COMBAT", "player", "WOUND", "", secret, 1)
+Fire("UNIT_COMBAT", "player", "HEAL", "", 500, 1)
+Fire("UNIT_COMBAT", "target", "WOUND", "", 80, 1)
+Fire("UNIT_SPELLCAST_SUCCEEDED", "target", "cast-1", 1752)
+Fire("UNIT_SPELLCAST_SUCCEEDED", "nameplate1", "cast-1", 1752)
+Fire("UNIT_SPELLCAST_SUCCEEDED", "nameplate1", "cast-2", secret)
+Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-3", 116)
+Tick(10)
+playerState.dead = true
+Fire("PLAYER_DEAD")
+local stabby = db.zones.Duskwood.players.Stabby
+assert(stabby and stabby.losses == 1 and stabby.wins == 0, "Dying records a loss")
+assert(stabby.class == "Rogue" and stabby.classFile == "ROGUE" and stabby.level == 31 and stabby.race == "Undead")
+local fight = stabby.encounters[1]
+assert(fight.outcome == "loss" and fight.damageTaken == 120 and fight.damageDone == 80)
+assert(fight.spells["Sinister Strike"] == 1, "A cast seen on two unit tokens counts once")
+assert(fight.mySpells.Frostbolt == 1 and fight.duration == 10 and fight.zone == nil)
+assert(addon.tracker:Count() == 0)
+assert(db.zones.Duskwood.players.Wolf == nil and db.zones.Duskwood.players.Friend == nil)
+
+-- Combat drop after death adds nothing more.
+playerState.combat = false
+Fire("PLAYER_REGEN_ENABLED")
+Tick(3)
+assert(stabby.losses == 1 and stabby.draws == 0)
+playerState.dead = false
+units = {}
+
+-- 2. Seeing them again warns once, with sound, then stays quiet for a while.
+messages = {}
+units.nameplate3 = Rogue()
+units.nameplate3.combat = false
+Fire("NAME_PLATE_UNIT_ADDED", "nameplate3")
+assert(Find("Watch out") and Find("Stabby") and Find("1 time") and sounds == 1)
+messages = {}
+Fire("PLAYER_TARGET_CHANGED")
+Fire("NAME_PLATE_UNIT_ADDED", "nameplate3")
+assert(#messages == 0 and sounds == 1)
+assert(addon.tracker:Count() == 0, "Seeing them out of combat is not a fight")
+assert(addon.seen.Stabby == time())
+
+-- 3. You attack them first and kill them: a win.
+playerState.combat = true
+units.target = Rogue()
+units.target.target = "Player-77"
+Fire("PLAYER_REGEN_DISABLED")
+assert(addon.tracker:Count() == 0, "Targeting a player fighting someone else is not a fight yet")
+Fire("UNIT_COMBAT", "target", "WOUND", "", 200, 1)
+assert(addon.tracker:Get("Stabby"), "Damaging your target starts the fight")
+Tick(0.5)
+units.target.dead = true
+Fire("UNIT_HEALTH", "target")
+assert(stabby.wins == 1 and stabby.losses == 1 and stabby.encounters[1].outcome == "win")
+assert(addon.tracker:Count() == 0)
+playerState.combat = false
+Fire("PLAYER_REGEN_ENABLED")
+units = {}
+
+-- 4. Nobody dies: a draw once combat has been over for a moment.
+playerState.combat = true
+units.nameplate2 = Rogue()
+Fire("PLAYER_REGEN_DISABLED")
+assert(addon.tracker:Count() == 1)
+units = {}
+Tick(5)
+playerState.combat = false
+Fire("PLAYER_REGEN_ENABLED")
+Tick(1)
+assert(addon.tracker:Count() == 1, "Waits briefly in case a death follows")
+Tick(1.5)
+assert(stabby.draws == 1 and addon.tracker:Count() == 0)
+assert(events.scripts.OnUpdate == nil, "Updates stop once nothing is tracked")
+
+-- 5. Combat resumes before the wait ends: the fight continues.
+playerState.combat = true
+units.nameplate2 = Rogue()
+Fire("PLAYER_REGEN_DISABLED")
+playerState.combat = false
+Fire("PLAYER_REGEN_ENABLED")
+playerState.combat = true
+Fire("PLAYER_REGEN_DISABLED")
+Tick(3)
+assert(addon.tracker:Count() == 1)
+Fire("PLAYER_DEAD")
+assert(stabby.losses == 2)
+playerState.combat = false
+units = {}
+
+-- 6. Restricted values are skipped without errors.
+playerState.combat = true
+units.target = Rogue()
+units.target.name = secret
+Fire("PLAYER_REGEN_DISABLED")
+Fire("UNIT_COMBAT", "target", "WOUND", "", 10, 1)
+Fire("UNIT_SPELLCAST_SUCCEEDED", "target", secret, 1752)
+Fire("NAME_PLATE_UNIT_ADDED", secret)
+Fire("UNIT_COMBAT", secret, "WOUND", "", 10, 1)
+assert(addon.tracker:Count() == 0, "A secret name is never used as a key")
+playerState.combat = false
+Fire("PLAYER_REGEN_ENABLED")
+units = {}
+
+-- 7. Records stay per zone; a new zone starts empty and keeps the old one.
+zone = "Westfall"
+Fire("ZONE_CHANGED_NEW_AREA")
+assert(addon.ViewedZone() == "Westfall" and #addon.SortedPlayers(db, "Westfall") == 0)
+assert(db.zones.Duskwood.players.Stabby.losses == 2)
+
+-- The window lists the most recent fight first.
+playerState.combat = true
+units.target = {id = "Player-2", name = "Frosty", realm = "Other", class = "Mage", classFile = "MAGE",
+    level = -1, hostile = true, combat = true, target = "player"}
+Fire("PLAYER_REGEN_DISABLED")
+Tick(5)
+Fire("PLAYER_DEAD")
+Tick(60)
+units.target = Rogue()
+Fire("PLAYER_REGEN_DISABLED")
+Tick(5)
+units.target.dead = true
+Fire("UNIT_HEALTH", "target")
+playerState.combat = false
+units = {}
+local list = addon.SortedPlayers(db, "Westfall")
+assert(#list == 2 and list[1].key == "Stabby" and list[2].key == "Frosty-Other")
+addon.RefreshUI()
+assert(addon.rows[1].shown and addon.rows[1].left.text:find("Stabby"))
+assert(addon.rows[1].right.text:find("1%-0"), "Row shows this zone's record")
+assert(addon.rows[2].left.text:find("%?%?  Frosty"), "Hidden level shows as ??")
+assert(not addon.rows[3].shown)
+assert(addon.window.totals.text:find("2 players"))
+
+-- Hovering a row shows fight details.
+GameTooltip.lines = {}
+addon.rows[1].scripts.OnEnter(addon.rows[1])
+local tooltip = table.concat(GameTooltip.lines, "\n")
+assert(tooltip:find("Stabby") and tooltip:find("W/L ratio") and tooltip:find("Won"))
+
+-- 8. Clear needs a second click; the first click alone keeps everything.
+local clear = addon.window.clear
+clear.scripts.OnClick(clear)
+assert(db.zones.Westfall and clear.text.text:find("Sure"))
+clock = clock + 10
+clear.scripts.OnClick(clear)
+assert(db.zones.Westfall, "A slow second click only asks again")
+clear.scripts.OnClick(clear)
+assert(db.zones.Westfall == nil and db.zones.Duskwood, "Clear removes only the viewed zone")
+assert(clear.text.text == "Clear" and Find("Cleared records for Westfall"))
+shift = true
+clear.scripts.OnClick(clear)
+clear.scripts.OnClick(clear)
+assert(next(db.zones) == nil, "Shift-click twice clears every zone")
+shift = false
+
+-- 9. Slash commands.
+SlashCmdList.FOREVERHITLIST("")
+assert(not addon.window.shown and db.window.hidden)
+SlashCmdList.FOREVERHITLIST("show")
+assert(addon.window.shown and not db.window.hidden)
+SlashCmdList.FOREVERHITLIST("alerts off")
+assert(db.alerts == false)
+SlashCmdList.FOREVERHITLIST("lock")
+assert(db.window.locked and not addon.window.grip.shown)
+messages = {}
+SlashCmdList.FOREVERHITLIST("status")
+assert(Find("combat log not available"))
+
+-- Saved data reloads cleanly.
+local reloaded = addon.NormalizeDB(db)
+assert(reloaded.alerts == false and reloaded.window.locked)
+secretValues = false
+
+print("core tests passed")

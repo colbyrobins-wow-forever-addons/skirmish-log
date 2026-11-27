@@ -1,0 +1,29 @@
+# BigWigsMods/packager settings. Use spaces, not tabs.
+package-as: ForeverHitList
+
+# The addon lives in a subfolder, so lift it to the top of the ZIP.
+move-folders:
+  ForeverHitList/ForeverHitList: ForeverHitList
+
+# Written by the release workflow from release/changelog-<version>.md.
+manual-changelog:
+  filename: release/changelog-current.md
+  markup-type: markdown
+
+# Everything outside the addon folder stays out of the ZIP.
+ignore:
+  - AGENTS.md
+  - DEVELOPMENT.md
+  - docs
+  - LICENSE
+  - README.md
+  - release
+  - scripts
+  - tests
+  - assets
+  - dist
+  - .test-deps
+  - .github
+  - .gitignore
+  - .luacheckrc
+  - .vscode

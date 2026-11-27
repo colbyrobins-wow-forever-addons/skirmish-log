@@ -1,0 +1,51 @@
+# Development and release workflow
+
+Forever Hit List records fights with enemy players per zone. Features and fixes
+are tested in game before a release version is established. The TOC stays at
+`0.1.0` (not yet released) throughout development.
+
+## Development cycle
+
+1. Make focused changes and add regression coverage for changed behavior.
+   Client-free logic lives in `Store.lua`, `Tracker.lua`, and `Format.lua`;
+   guarded API reads in `Units.lua`; the window in `UI.lua`; events in `Core.lua`.
+2. Run `scripts/check.ps1` from the repository root with Docker Desktop running.
+   It runs `scripts/check.sh` on Ubuntu 24.04 with the same packages as CI:
+   luacheck, all Lua 5.1 suites, and the TOC file check. Also run
+   `git diff --check`.
+3. Commit focused changes after checks pass.
+4. Link into the client only when asked, following `../WOW-ADDON-PRACTICES.md`.
+   Target: `C:/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns/ForeverHitList`.
+5. Record each test session below: base commit, `git status --short`,
+   checklist, and results.
+
+## Release gate
+
+Follow the release gate in `../WOW-ADDON-PRACTICES.md`. The `release/` upload
+kit does not exist yet; create it during the first release preparation.
+CurseForge upload needs `## X-Curse-Project-ID` in the TOC and the
+`CF_API_TOKEN` repository secret; neither is set up.
+
+## 2026-11-26: First build
+
+- New addon: per-zone list of enemy players fought, newest first, with level,
+  class, record, W/L ratio, fight details on hover, rival warnings, zone
+  browsing, and a two-click **Clear**.
+- Design constraint: the Pally Seal Cooldowns log (2026-10-12) recorded that
+  Forever 1.60.1 build 70338 exposes no combat log to addons. Fights are
+  detected from unit scans (target, focus, mouseover, soft enemy, nameplates),
+  `UNIT_COMBAT`, `UNIT_SPELLCAST_SUCCEEDED`, `UNIT_HEALTH`, and `PLAYER_DEAD`.
+  Damage totals are therefore all-source during the fight. The combat log is
+  used only if `CombatLogGetCurrentEventInfo` exists.
+- Local: luacheck clean; store, tracker, format, and core (stubbed event flow)
+  suites pass in Docker.
+- In game, pending. Unverified on this client: whether `UNIT_COMBAT` fires for
+  nameplate/target units, whether enemy names, levels, spell IDs, and damage
+  amounts are readable or restricted during combat, whether the `softenemy`
+  token exists, and the order of `PLAYER_DEAD` and `PLAYER_REGEN_ENABLED`.
+- In-game checklist: `/fhl status`; get attacked and die (loss with class,
+  level, spells); kill an attacker (win); escape (draw after combat ends);
+  see a rival's nameplate (one warning plus sound, `NEARBY` tag); change zones
+  and browse with `<` `>`; Clear once (asks), twice (clears the viewed zone only);
+  `/reload` keeps records and window position.
+- No version assigned, no archive, not published.

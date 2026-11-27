@@ -1,0 +1,323 @@
+-- Events: finds enemy players you fight, records how each fight ends.
+local addonName, addon = ...
+
+local SCAN_INTERVAL = 0.5
+local FINISH_DELAY = 2
+local DAMAGE_WINDOW = 4
+local ALERT_INTERVAL = 300
+local MAX_CAST_MEMORY = 200
+
+local frame = CreateFrame("Frame")
+local tracker = addon.Tracker.New()
+addon.tracker = tracker
+addon.seen = {}
+addon.combatLog = false
+
+local db
+local inCombat = false
+local finishIn
+local sinceScan = 0
+local damaged, alerted = {}, {}
+local casts, castCount = {}, 0
+
+local Call, Readable = addon.Call, addon.Readable
+
+local function Message(text)
+    if DEFAULT_CHAT_FRAME then
+        DEFAULT_CHAT_FRAME:AddMessage("|cffff5555Hit List|r: " .. text)
+    end
+end
+addon.Message = Message
+
+local function Refresh()
+    if addon.RefreshUI then addon.RefreshUI() end
+end
+
+local function Save(results)
+    for _, result in ipairs(results) do
+        addon.RecordEncounter(db, result.zone, result.enemy, result.encounter)
+    end
+    if #results > 0 then Refresh() end
+end
+
+local function ForEachUnit(callback)
+    for _, unit in ipairs(addon.SCAN_UNITS) do callback(unit) end
+    for index = 1, addon.MAX_NAMEPLATES do callback("nameplate" .. index) end
+end
+
+local function OnUpdate(_, elapsed)
+    sinceScan = sinceScan + elapsed
+    if sinceScan >= SCAN_INTERVAL then
+        sinceScan = 0
+        addon.Scan()
+    end
+    if finishIn then
+        finishIn = finishIn - elapsed
+        if finishIn <= 0 then
+            finishIn = nil
+            addon.FinishCombat()
+        end
+    end
+    if not (inCombat or finishIn or tracker:Count() > 0) then
+        frame:SetScript("OnUpdate", nil)
+    end
+end
+
+local function StartUpdates()
+    sinceScan = 0
+    frame:SetScript("OnUpdate", OnUpdate)
+end
+
+-- Warns once in a while about a player who has beaten you before.
+local function AlertRival(enemy)
+    if not db.alerts then return end
+    local now = time()
+    if alerted[enemy.key] and now - alerted[enemy.key] < ALERT_INTERVAL then return end
+    local rival = addon.RivalRecord(db, enemy.key)
+    if not rival or rival.losses == 0 then return end
+    alerted[enemy.key] = now
+    local player = rival.player
+    Message(string.format("|cffff4d4dWatch out:|r %s (level %s %s) has beaten you %d %s. Record %s, W/L %s.",
+        enemy.name, addon.FormatLevel(enemy.level or player.level), enemy.class or player.class or "",
+        rival.losses, rival.losses == 1 and "time" or "times",
+        addon.FormatRecord(rival.wins, rival.losses), addon.FormatRatio(rival.wins, rival.losses)))
+    if db.alertSound and PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then
+        pcall(PlaySound, SOUNDKIT.RAID_WARNING)
+    end
+end
+
+-- Looks at one enemy player unit: ends a fight if they died, starts one if engaged.
+local function Observe(unit, enemy, now, casting)
+    addon.seen[enemy.key] = now
+    local active = tracker:Get(enemy.key)
+    if active then
+        if addon.UnitDead(unit) then
+            if not addon.UnitDead("player") then
+                Save({tracker:EnemyDied(enemy.key, now, addon.PlayerLevel())})
+            end
+        else
+            addon.UpdateIdentity(active.enemy, enemy)
+            if addon.SameUnit(unit .. "target", "player") then tracker:Touch(enemy.key, now) end
+        end
+        return
+    end
+    if addon.UnitDead(unit) then return end
+    local engaged = addon.IsEngaged({
+        playerInCombat = inCombat or addon.InCombat("player"),
+        unitInCombat = addon.InCombat(unit),
+        targetsMe = addon.SameUnit(unit .. "target", "player"),
+        iTargetThem = addon.SameUnit("target", unit),
+        tookDamage = damaged[enemy.key] ~= nil and now - damaged[enemy.key] <= DAMAGE_WINDOW,
+        casting = casting,
+    })
+    if engaged then
+        tracker:Engage(enemy, now, addon.currentZone)
+        StartUpdates()
+        Refresh()
+    end
+end
+
+function addon.Scan()
+    local now = time()
+    ForEachUnit(function(unit)
+        local enemy = addon.ReadEnemy(unit)
+        if enemy then Observe(unit, enemy, now) end
+    end)
+end
+
+function addon.FinishCombat()
+    if addon.InCombat("player") then return end
+    Save(tracker:CombatEnded(time(), addon.UnitDead("player"), addon.PlayerLevel()))
+end
+
+-- The same cast can arrive for several unit tokens (target and a nameplate).
+local function FirstCast(castGUID, key, spellID)
+    local id = Readable(castGUID) and castGUID or (key .. ":" .. tostring(spellID) .. ":" .. time())
+    if casts[id] then return false end
+    if castCount >= MAX_CAST_MEMORY then casts, castCount = {}, 0 end
+    casts[id], castCount = true, castCount + 1
+    return true
+end
+
+local function CheckUnit(unit)
+    local enemy = addon.ReadEnemy(unit)
+    if not enemy then return end
+    addon.seen[enemy.key] = time()
+    AlertRival(enemy)
+    if inCombat or tracker:Count() > 0 then Observe(unit, enemy, time()) end
+end
+
+local DAMAGE_EVENTS = {SWING_DAMAGE = true, RANGE_DAMAGE = true, SPELL_DAMAGE = true,
+    SPELL_PERIODIC_DAMAGE = true}
+
+-- Only used where the client exposes the combat log; Forever 1.60.1 does not.
+local function HandleCombatLog()
+    local info = {pcall(CombatLogGetCurrentEventInfo)}
+    if not info[1] then return end
+    local subevent, sourceGUID, destGUID = info[3], info[5], info[9]
+    if not (Readable(subevent) and Readable(sourceGUID) and Readable(destGUID)) then return end
+    local me = Call(UnitGUID, "player")
+    if DAMAGE_EVENTS[subevent] then
+        local amount = subevent == "SWING_DAMAGE" and info[13] or info[16]
+        if not Readable(amount) then return end
+        if destGUID == me then
+            local key = tracker:KeyForGUID(sourceGUID)
+            if key then tracker:AddDamageTaken(amount, key) end
+        elseif sourceGUID == me then
+            tracker:AddDamageDone(tracker:KeyForGUID(destGUID), amount)
+        end
+    elseif subevent == "SPELL_CAST_SUCCESS" then
+        local key, spell = tracker:KeyForGUID(sourceGUID), info[13]
+        if key and Readable(spell) then tracker:AddEnemySpell(key, spell) end
+    elseif subevent == "UNIT_DIED" then
+        local key = tracker:KeyForGUID(destGUID)
+        if key and not addon.UnitDead("player") then
+            Save({tracker:EnemyDied(key, time(), addon.PlayerLevel())})
+        end
+    end
+end
+
+local handlers = {}
+
+function handlers.PLAYER_ENTERING_WORLD()
+    addon.currentZone = addon.ZoneName(addon.ZoneText())
+    inCombat = addon.InCombat("player")
+    if addon.ResetView then addon.ResetView() end
+end
+handlers.ZONE_CHANGED_NEW_AREA = handlers.PLAYER_ENTERING_WORLD
+
+function handlers.PLAYER_REGEN_DISABLED()
+    inCombat, finishIn = true, nil
+    StartUpdates()
+    addon.Scan()
+end
+
+function handlers.PLAYER_REGEN_ENABLED()
+    inCombat = false
+    if tracker:Count() > 0 then
+        finishIn = FINISH_DELAY
+        StartUpdates()
+    end
+end
+
+function handlers.PLAYER_DEAD()
+    finishIn = nil
+    Save(tracker:PlayerDied(time(), addon.PlayerLevel()))
+end
+
+function handlers.UNIT_COMBAT(unit, action, _, amount)
+    if not (Readable(unit) and Readable(action)) or action ~= "WOUND" then return end
+    if unit == "player" then
+        if not addon.combatLog and Readable(amount) then tracker:AddDamageTaken(amount) end
+        return
+    end
+    local enemy = addon.ReadEnemy(unit)
+    if not enemy then return end
+    local now = time()
+    damaged[enemy.key] = now
+    if not addon.combatLog and Readable(amount) then tracker:AddDamageDone(enemy.key, amount) end
+    Observe(unit, enemy, now)
+end
+
+function handlers.UNIT_SPELLCAST_SUCCEEDED(unit, castGUID, spellID)
+    if not Readable(unit) then return end
+    if unit == "player" then
+        if tracker:Count() > 0 and Readable(spellID) then tracker:AddMySpell(addon.SpellName(spellID)) end
+        return
+    end
+    local enemy = addon.ReadEnemy(unit)
+    if not enemy or not FirstCast(castGUID, enemy.key, Readable(spellID) and spellID or nil) then return end
+    Observe(unit, enemy, time(), true)
+    if not addon.combatLog and Readable(spellID) then
+        tracker:AddEnemySpell(enemy.key, addon.SpellName(spellID))
+    end
+end
+
+function handlers.UNIT_HEALTH(unit)
+    if tracker:Count() == 0 or not Readable(unit) or unit == "player" then return end
+    local enemy = addon.ReadEnemy(unit)
+    if enemy and tracker:Get(enemy.key) then Observe(unit, enemy, time()) end
+end
+
+function handlers.PLAYER_TARGET_CHANGED() CheckUnit("target") end
+function handlers.UPDATE_MOUSEOVER_UNIT() CheckUnit("mouseover") end
+function handlers.NAME_PLATE_UNIT_ADDED(unit)
+    if Readable(unit) then CheckUnit(unit) end
+end
+
+function handlers.COMBAT_LOG_EVENT_UNFILTERED()
+    if addon.combatLog then HandleCombatLog() end
+end
+
+local function SafeRegister(event)
+    return pcall(frame.RegisterEvent, frame, event)
+end
+
+local function Status()
+    Message("combat log " .. (addon.combatLog and "available" or "not available (using unit events)")
+        .. "; fights in progress: " .. tracker:Count()
+        .. "; alerts " .. (db.alerts and "on" or "off") .. ", sound " .. (db.alertSound and "on" or "off") .. ".")
+end
+
+local function Toggle(argument, field, label)
+    if argument == "on" then db[field] = true elseif argument == "off" then db[field] = false
+    else db[field] = not db[field] end
+    Message(label .. " " .. (db[field] and "on" or "off") .. ".")
+end
+
+function addon.SlashCommand(input)
+    local command, argument = string.match(string.lower(input or ""), "^%s*(%S*)%s*(%S*)")
+    if command == "" then
+        addon.SetShown(not addon.window:IsShown())
+    elseif command == "show" or command == "hide" then
+        addon.SetShown(command == "show")
+    elseif command == "lock" or command == "unlock" then
+        addon.SetLocked(command == "lock")
+        Message("Window " .. command .. "ed.")
+    elseif command == "reset" then
+        addon.ResetWindow()
+        Message("Window position and size reset.")
+    elseif command == "alerts" then
+        Toggle(argument, "alerts", "Rival alerts")
+    elseif command == "sound" then
+        Toggle(argument, "alertSound", "Alert sound")
+    elseif command == "status" then
+        Status()
+    else
+        Message("/fhl  show or hide the window")
+        Message("/fhl lock | unlock | reset")
+        Message("/fhl alerts on|off  - warn when a player who beat you is near")
+        Message("/fhl sound on|off  - play a sound with that warning")
+        Message("/fhl status  - what this client lets the addon see")
+    end
+end
+
+local function Initialize()
+    db = addon.NormalizeDB(ForeverHitListDB)
+    ForeverHitListDB = db
+    addon.db = db
+    addon.currentZone = addon.ZoneName(addon.ZoneText())
+    addon.CreateWindow(db)
+    for event in pairs(handlers) do
+        if event ~= "COMBAT_LOG_EVENT_UNFILTERED" then SafeRegister(event) end
+    end
+    if type(CombatLogGetCurrentEventInfo) == "function" then
+        addon.combatLog = SafeRegister("COMBAT_LOG_EVENT_UNFILTERED")
+    end
+    SLASH_FOREVERHITLIST1 = "/fhl"
+    SLASH_FOREVERHITLIST2 = "/hitlist"
+    SlashCmdList.FOREVERHITLIST = addon.SlashCommand
+end
+
+frame:SetScript("OnEvent", function(_, event, ...)
+    if event == "ADDON_LOADED" then
+        if ... == addonName then
+            frame:UnregisterEvent("ADDON_LOADED")
+            Initialize()
+        end
+        return
+    end
+    local handler = handlers[event]
+    if handler then handler(...) end
+end)
+frame:RegisterEvent("ADDON_LOADED")

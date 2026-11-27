@@ -1,0 +1,61 @@
+local addon = {}
+assert(loadfile("ForeverHitList/Store.lua"))("ForeverHitList", addon)
+
+local db = addon.NormalizeDB(nil)
+assert(type(db.zones) == "table" and db.alerts == true and db.alertSound == true)
+
+-- Bad saved data is repaired, not trusted.
+local repaired = addon.NormalizeDB({zones = {Duskwood = {players = {Bad = "x",
+    Good = {wins = -3, losses = "2", encounters = 5}}}, [7] = {}}})
+assert(repaired.zones[7] == nil and repaired.zones.Duskwood.players.Bad == nil)
+local good = repaired.zones.Duskwood.players.Good
+assert(good.wins == 0 and good.losses == 0 and good.name == "Good" and #good.encounters == 0)
+
+assert(addon.PlayerKey("Gank", "Realm") == "Gank-Realm" and addon.PlayerKey("Gank", "") == "Gank")
+assert(addon.ZoneName("") == addon.UNKNOWN_ZONE and addon.ZoneName("Elwynn Forest") == "Elwynn Forest")
+
+local rogue = {key = "Stabby", name = "Stabby", class = "Rogue", classFile = "ROGUE", level = 30}
+local mage = {key = "Frosty-Other", name = "Frosty", realm = "Other", class = "Mage", classFile = "MAGE", level = 32}
+addon.RecordEncounter(db, "Duskwood", rogue, {outcome = "loss", ended = 100})
+addon.RecordEncounter(db, "Duskwood", mage, {outcome = "win", ended = 200})
+addon.RecordEncounter(db, "Duskwood", rogue, {outcome = "win", ended = 300})
+addon.RecordEncounter(db, "Duskwood", {key = "Stabby", name = "Stabby", level = -1}, {outcome = "loss", ended = 50})
+addon.RecordEncounter(db, "Westfall", rogue, {outcome = "something", ended = 400})
+
+local stabby = db.zones.Duskwood.players.Stabby
+assert(stabby.wins == 1 and stabby.losses == 2 and stabby.draws == 0)
+assert(stabby.level == 30, "A hidden ?? level keeps the last known level")
+assert(stabby.last == 300, "An older encounter does not move last-fought backwards")
+assert(stabby.encounters[1].ended == 50, "Newest saved encounter is first")
+assert(db.zones.Westfall.players.Stabby.draws == 1, "Unknown outcomes are draws")
+assert(db.zones.Westfall.players.Stabby.encounters[1].outcome == "draw")
+
+-- Most recent encounter on top.
+local list = addon.SortedPlayers(db, "Duskwood")
+assert(#list == 2 and list[1].key == "Stabby" and list[2].key == "Frosty-Other")
+assert(#addon.SortedPlayers(db, "Nowhere") == 0)
+
+local totals = addon.ZoneTotals(db, "Duskwood")
+assert(totals.players == 2 and totals.wins == 2 and totals.losses == 2)
+
+local names = addon.ZoneNames(db, "Stormwind City")
+assert(#names == 3 and names[1] == "Duskwood" and names[2] == "Stormwind City" and names[3] == "Westfall")
+
+local rival = addon.RivalRecord(db, "Stabby")
+assert(rival.wins == 1 and rival.losses == 2 and rival.draws == 1 and rival.last == 400)
+assert(addon.RivalRecord(db, "Nobody") == nil)
+
+-- Encounter history is capped per player.
+for index = 1, addon.MAX_ENCOUNTERS + 5 do
+    addon.RecordEncounter(db, "Ashenvale", mage, {outcome = "win", ended = 1000 + index})
+end
+local frosty = db.zones.Ashenvale.players["Frosty-Other"]
+assert(#frosty.encounters == addon.MAX_ENCOUNTERS and frosty.wins == addon.MAX_ENCOUNTERS + 5)
+assert(frosty.encounters[1].ended == 1000 + addon.MAX_ENCOUNTERS + 5)
+
+addon.ClearZone(db, "Duskwood")
+assert(db.zones.Duskwood == nil and db.zones.Westfall ~= nil, "Clearing one zone keeps others")
+addon.ClearAll(db)
+assert(next(db.zones) == nil)
+
+print("store tests passed")
