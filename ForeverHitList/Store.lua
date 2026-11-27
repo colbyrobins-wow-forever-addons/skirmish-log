@@ -105,8 +105,8 @@ end
 -- Saves damage read from the client's meter onto a recorded fight.
 function addon.ApplyMeter(encounter, meter)
     encounter.meter = meter
-    if meter.done then encounter.damageDone = meter.done.total end
-    if meter.taken then encounter.damageTaken = meter.taken.total end
+    encounter.damageDone = meter.done and meter.done.total or 0
+    encounter.damageTaken = meter.taken and meter.taken.total or 0
 end
 
 -- Players in a zone, most recent encounter first.

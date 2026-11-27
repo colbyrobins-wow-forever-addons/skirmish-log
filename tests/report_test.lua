@@ -113,26 +113,36 @@ assert(addon.MeterNameMatches("Stabby", "Stabby") and addon.MeterNameMatches("St
 assert(addon.MeterNameMatches("Stabby-Realm", "Stabby") and not addon.MeterNameMatches("Stabbyx", "Stabby"))
 assert(not addon.MeterNameMatches(nil, "Stabby") and not addon.MeterNameMatches("Stabby", nil))
 local function Raw(found, total, spells) return {found = found, total = total, spells = spells or {}} end
--- Not found on them: your own damage; no hits from them: every source.
-local fallback = addon.MeterFight({onThem = Raw(false, 0), mine = Raw(true, 500, {{name = "Fireball", amount = 500}}),
+-- Damage to or from a nearby NPC is never counted.
+local npc = addon.MeterFight({onThem = Raw(true, 300, {{name = "Fireball", amount = 300, from = "Me"}}),
+    taken = Raw(true, 1100, {{name = "Bite", amount = 400, from = "Wolf"},
+        {name = "Sinister Strike", amount = 700, from = "Stabby Brood"}})}, "Stabby", "Me")
+assert(npc.done.total == 300 and npc.taken.total == 700 and #npc.taken.spells == 1)
+local onlyNpc, onlyWhy = addon.MeterFight({onThem = Raw(false, 0),
     taken = Raw(true, 400, {{name = "Bite", amount = 400, from = "Wolf"}})}, "Stabby", "Me")
-assert(fallback.done.source == "you" and fallback.done.total == 500 and fallback.done.spells[1].name == "Fireball")
-assert(fallback.taken.source == "all" and fallback.taken.total == 400)
+assert(onlyNpc == nil and onlyWhy == "empty", "No fallback to all damage")
 -- On them, only your spells when the meter says who cast them.
 local shared = addon.MeterFight({onThem = Raw(true, 900, {{name = "Fireball", amount = 600, from = "Me"},
     {name = "Fireball", amount = 100, from = "Me"}, {name = "Smite", amount = 200, from = "Helper"}}),
-    mine = Raw(false, 0), taken = Raw(false, 0)}, "Stabby", "Me")
-assert(#shared.done.spells == 1 and shared.done.spells[1].amount == 700 and shared.done.total == 900)
+    taken = Raw(false, 0)}, "Stabby", "Me")
+assert(#shared.done.spells == 1 and shared.done.spells[1].amount == 700 and shared.done.total == 700)
 assert(shared.taken == nil)
-local nothing, why = addon.MeterFight({onThem = Raw(false, 0), mine = Raw(false, 0), taken = Raw(false, 0)}, "S", "Me")
+local unnamed = addon.MeterFight({onThem = Raw(true, 500, {{name = "Fireball", amount = 500}}),
+    taken = Raw(false, 0)}, "Stabby", "Me")
+assert(unnamed.done.total == 500, "Without caster names, all damage on that player counts")
+local nothing, why = addon.MeterFight({onThem = Raw(false, 0), taken = Raw(false, 0)}, "S", "Me")
 assert(nothing == nil and why == "empty")
 -- Meter data replaces the estimate for that side only.
 local metered = {duration = 10, damageDone = 900, events = {{kind = "hitme", amount = 50, t = 1}},
     meter = {done = shared.done}}
 local meteredParse = addon.BuildParse(metered)
-assert(meteredParse.done.total == 900 and meteredParse.done.dps == 90 and not meteredParse.done.estimated)
-assert(meteredParse.done.rows[1].percent > 77 and meteredParse.done.rows[1].percent < 78)
-assert(meteredParse.taken.rows[1].name == "Melee / other", "The other side keeps the estimate")
+assert(meteredParse.done.total == 700 and meteredParse.done.dps == 70 and not meteredParse.done.estimated)
+assert(meteredParse.done.rows[1].percent == 100)
+assert(meteredParse.taken.total == 0 and #meteredParse.taken.rows == 0,
+    "Once the meter was read, a side it has nothing for stays empty (no estimate)")
+local emptyFight = {duration = 10, damageDone = 80, events = {{kind = "hit", amount = 80, t = 1}}}
+addon.ApplyMeter(emptyFight, {})
+assert(emptyFight.damageDone == 0 and addon.BuildParse(emptyFight).done.total == 0)
 local meteredLines = addon.EncounterParseLines(metered)
 assert(meteredLines[2].kind == "bar" and meteredLines[2].tooltip[1]:find("client's damage meter"))
 

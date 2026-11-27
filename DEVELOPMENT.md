@@ -26,6 +26,17 @@ kit does not exist yet; create it during the first release preparation.
 CurseForge upload needs `## X-Curse-Project-ID` in the TOC and the
 `CF_API_TOKEN` repository secret; neither is set up.
 
+## 2026-11-27: Meter damage only between you and that player
+
+- User asked to remove the fallbacks so damage to a nearby NPC is never
+  counted. Removed: dealt falling back to your whole `DamageDone`, and taken
+  falling back to every hit on you. Once a fight has meter data, a side with
+  nothing between you and that player is empty instead of using the
+  all-source estimate; if the meter stays empty for 60 s the fight is saved
+  with empty meter data. Kept: when the meter does not name casters, dealt
+  counts all damage that player took (other players' too, never an NPC's).
+- Local: checks pass. `/reload` loads it.
+
 ## 2026-11-27: Renamed to Skirmish Log
 
 - In game (user): damage from the client's meter works.

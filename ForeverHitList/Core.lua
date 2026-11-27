@@ -74,6 +74,11 @@ function addon.ReadPendingMeter()
             addon.ApplyMeter(pending.encounter, meter)
             changed = true
             table.remove(pendingMeter, index)
+        elseif problem == "empty" and GetTime() >= pending.giveUpAt then
+            -- The meter was readable but had no damage between you and them.
+            addon.ApplyMeter(pending.encounter, {})
+            changed = true
+            table.remove(pendingMeter, index)
         elseif problem == "unavailable" or problem == "error" or GetTime() >= pending.giveUpAt then
             table.remove(pendingMeter, index)
         end

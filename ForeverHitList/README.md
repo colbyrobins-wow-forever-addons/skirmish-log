@@ -70,9 +70,10 @@ Because of that:
   on Forever) when it has the fight. It can be read only after combat, so the
   bars fill in a second or two after the fight ends. **Damage dealt** is the
   damage that player took, by your spells; **damage taken** is their hits on
-  you. If the meter does not list them, dealt shows all your damage that
-  fight and taken shows every hit on you.
-- Without the meter's data, the addon falls back to the hits it saw itself:
+  you. Damage to or from anyone else, such as a nearby NPC, is left out; if
+  the meter has nothing between you and them, that side stays empty.
+- Fights with no meter data (saved before it was used, or on a client without
+  it) show the hits the addon saw itself:
   **damage taken** counts every hit on you, including from monsters, and
   **damage dealt** every hit on them, including from others.
 - **Spells** come from casts the client reports for that player's unit.

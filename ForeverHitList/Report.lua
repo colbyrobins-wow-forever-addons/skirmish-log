@@ -139,28 +139,24 @@ local function Collapse(spells, keep)
     return list, sum
 end
 
--- Turns what was read from the client's meter into the saved form:
--- done = damage on that player (else all your damage), taken = damage on you
--- from that player (else from every source). Returns nil, "empty" if neither.
+-- Turns what was read from the client's meter into the saved form, keeping
+-- only damage between you and that player: done = damage on them (your spells
+-- only when the meter names the caster), taken = their hits on you. Damage to
+-- or from anyone else is left out. Returns nil, "empty" if neither was found.
 function addon.MeterFight(raw, enemyName, myName)
     local meter = {}
     if raw.onThem.found then
         local function Mine(spell) return addon.MeterNameMatches(spell.from, myName) end
-        local spells = Collapse(raw.onThem.spells, Mine)
-        if #spells == 0 then spells = Collapse(raw.onThem.spells) end
-        meter.done = {total = raw.onThem.total, spells = spells, source = "them"}
-    elseif raw.mine.found then
-        meter.done = {total = raw.mine.total, spells = (Collapse(raw.mine.spells)), source = "you"}
-    end
-    if raw.taken.found then
-        local function Theirs(spell) return addon.MeterNameMatches(spell.from, enemyName) end
-        local spells, sum = Collapse(raw.taken.spells, Theirs)
+        local spells, sum = Collapse(raw.onThem.spells, Mine)
         if #spells > 0 then
-            meter.taken = {total = sum, spells = spells, source = "them"}
+            meter.done = {total = sum, spells = spells}
         else
-            meter.taken = {total = raw.taken.total, spells = (Collapse(raw.taken.spells)), source = "all"}
+            meter.done = {total = raw.onThem.total, spells = (Collapse(raw.onThem.spells))}
         end
     end
+    local function Theirs(spell) return addon.MeterNameMatches(spell.from, enemyName) end
+    local taken, takenSum = Collapse(raw.taken.spells, Theirs)
+    if #taken > 0 then meter.taken = {total = takenSum, spells = taken} end
     if not (meter.done or meter.taken) then return nil, "empty" end
     return meter
 end
@@ -177,17 +173,20 @@ local function MeterSide(encounter, data)
     end)
     for _, row in ipairs(list) do row.percent = total > 0 and row.amount / total * 100 or 0 end
     local duration = math.max(1, Number(encounter.duration))
-    return {total = total, dps = total / duration, rows = list, estimated = false, source = data.source}
+    return {total = total, dps = total / duration, rows = list, estimated = false}
 end
 
--- Uses the client's meter for a side when it was read, else the estimate.
+-- Once the client's meter was read, only its damage between you and that
+-- player is shown (a side it has nothing for is empty). Fights without meter
+-- data use the estimate from the hits the addon saw.
 function addon.BuildParse(encounter)
-    local meter = type(encounter.meter) == "table" and encounter.meter or {}
+    local meter = encounter.meter
+    if type(meter) == "table" then
+        return {done = MeterSide(encounter, meter.done or {}), taken = MeterSide(encounter, meter.taken or {})}
+    end
     return {
-        done = meter.done and MeterSide(encounter, meter.done)
-            or BuildSide(encounter, "hit", "mycast", "Auto attack / other", "damageDone"),
-        taken = meter.taken and MeterSide(encounter, meter.taken)
-            or BuildSide(encounter, "hitme", "cast", "Melee / other", "damageTaken"),
+        done = BuildSide(encounter, "hit", "mycast", "Auto attack / other", "damageDone"),
+        taken = BuildSide(encounter, "hitme", "cast", "Melee / other", "damageTaken"),
     }
 end
 

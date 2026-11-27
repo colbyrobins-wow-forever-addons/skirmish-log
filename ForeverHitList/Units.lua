@@ -242,8 +242,6 @@ local function ReadSession(sessionID, enemy, me, raw)
         return (enemy.guid ~= nil and guid == enemy.guid) or addon.MeterNameMatches(Open(source.name), enemy.name)
     end)
     if target then Collect(raw.onThem, sessionID, types.EnemyDamageTaken, target) end
-    local mine = Find(Sources(sessionID, types.DamageDone), IsMe)
-    if mine then Collect(raw.mine, sessionID, types.DamageDone, mine) end
     local hurt = Find(Sources(sessionID, types.DamageTaken), IsMe)
     if hurt then Collect(raw.taken, sessionID, types.DamageTaken, hurt) end
 end
@@ -254,7 +252,7 @@ function addon.ReadMeterFight(first, last, enemy)
     if not addon.MeterAvailable() then return nil, "unavailable" end
     first = math.max(1, first or 1, (last or 0) - MAX_SESSIONS + 1)
     local function Empty() return {found = false, total = 0, spells = {}} end
-    local raw = {onThem = Empty(), mine = Empty(), taken = Empty()}
+    local raw = {onThem = Empty(), taken = Empty()}
     local me = Call(UnitGUID, "player")
     local ok, problem = pcall(function()
         for id = first, last or 0 do ReadSession(id, enemy, me, raw) end
