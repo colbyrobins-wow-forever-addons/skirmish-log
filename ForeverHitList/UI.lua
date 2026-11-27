@@ -94,7 +94,37 @@ local function ShowPlayerTooltip(row)
     end
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine("Click to open every fight and its damage breakdown.", 0.4, 0.8, 1)
+    if addon.LatestLoss(player) then
+        GameTooltip:AddLine("Right-click to share a map pin of where they last beat you.", 0.4, 0.8, 1)
+    end
     GameTooltip:Show()
+end
+
+-- Sets a map pin where a fight ended and puts its link in the chat box to share.
+function addon.ShareFightLocation(player, encounter)
+    if not (encounter and addon.ValidLocation(encounter.where)) then
+        addon.Message("No location was saved for that fight (fights saved before this version, "
+            .. "or where the client hides your position, have none).")
+        return false
+    end
+    local where = encounter.where
+    local link, pinned = addon.SetMapPin(where)
+    local inChat = addon.PutInChat(addon.PinShareText(link, player, encounter))
+    addon.Message((pinned and "Map pin set" or "Map pin") .. " at " .. addon.FormatCoords(where.x, where.y)
+        .. " where you fought " .. addon.DisplayName(player) .. ": " .. link
+        .. (inChat and "  Press Enter to share it." or ""))
+    return true
+end
+
+-- Right-click a player: pin where they last beat you.
+local function ShareLastLoss(entry)
+    local player = entry.player
+    local located, newest = addon.LatestLoss(player)
+    if not newest then
+        addon.Message(addon.DisplayName(player) .. " has not beaten you here; nothing to pin.")
+        return
+    end
+    addon.ShareFightLocation(player, located or newest)
 end
 
 local function CreateRow(index)
@@ -123,9 +153,11 @@ local function CreateRow(index)
     highlight:SetColorTexture(1, 1, 1, 0.1)
     row:SetScript("OnEnter", ShowPlayerTooltip)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    row:RegisterForClicks("LeftButtonUp")
-    row:SetScript("OnClick", function(self)
-        if self.entry and addon.ShowPlayerDetail then
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetScript("OnClick", function(self, button)
+        if self.entry and button == "RightButton" then
+            ShareLastLoss(self.entry)
+        elseif self.entry and addon.ShowPlayerDetail then
             addon.ShowPlayerDetail(addon.ViewedZone(), self.entry.key)
         end
     end)

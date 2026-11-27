@@ -161,6 +161,53 @@ function addon.ZoneText()
     return Text((Call(GetRealZoneText))) or Text((Call(GetZoneText)))
 end
 
+-- Where you are on the map: {map = uiMapID, x, y} with x and y from 0 to 1,
+-- or nil where the client hides your position (such as in instances).
+function addon.PlayerLocation()
+    if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition) then return nil end
+    local map = Call(C_Map.GetBestMapForUnit, "player")
+    if type(map) ~= "number" then return nil end
+    local position = Call(C_Map.GetPlayerMapPosition, map, "player")
+    if type(position) ~= "table" then return nil end
+    local x, y = Call(position.GetXY, position)
+    local where = {map = map, x = x, y = y}
+    if not addon.ValidLocation(where) or (x == 0 and y == 0) then return nil end
+    where.x = math.floor(x * 10000 + 0.5) / 10000
+    where.y = math.floor(y * 10000 + 0.5) / 10000
+    return where
+end
+
+-- Sets the client's map pin (shown on the map, minimap, and screen) and
+-- returns its chat link. Builds the link itself where the client cannot.
+function addon.SetMapPin(where)
+    local pinned = false
+    if C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
+        local allowed = not C_Map.CanSetUserWaypointOnMap or Call(C_Map.CanSetUserWaypointOnMap, where.map)
+        local point = allowed and Call(UiMapPoint.CreateFromCoordinates, where.map, where.x, where.y)
+        if point and pcall(C_Map.SetUserWaypoint, point) then
+            pinned = true
+            if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
+                pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true)
+            end
+        end
+    end
+    local link = pinned and C_Map.GetUserWaypointHyperlink and Call(C_Map.GetUserWaypointHyperlink)
+    if type(link) ~= "string" or link == "" then link = addon.MapPinLink(where) end
+    return link, pinned
+end
+
+-- Opens the chat box with `text` in it, or adds it to the chat box already
+-- open. Nothing is sent. Returns false where the client has no way to do it.
+function addon.PutInChat(text)
+    local insert = (ChatFrameUtil and ChatFrameUtil.InsertLink) or ChatEdit_InsertLink
+    if type(insert) == "function" then
+        local ok, inserted = pcall(insert, text)
+        if ok and inserted then return true end
+    end
+    local open = (ChatFrameUtil and ChatFrameUtil.OpenChat) or ChatFrame_OpenChat
+    return type(open) == "function" and pcall(open, text) or false
+end
+
 function addon.ClassColor(classFile)
     local colors = CUSTOM_CLASS_COLORS or RAID_CLASS_COLORS
     local color = classFile and colors and colors[classFile]

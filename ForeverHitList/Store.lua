@@ -197,3 +197,22 @@ end
 function addon.ClearAll(db)
     db.zones = {}
 end
+
+-- A saved fight's location is {map = uiMapID, x = 0-1, y = 0-1}, or absent.
+function addon.ValidLocation(where)
+    return type(where) == "table" and type(where.map) == "number" and where.map > 0
+        and type(where.x) == "number" and type(where.y) == "number"
+        and where.x >= 0 and where.x <= 1 and where.y >= 0 and where.y <= 1
+end
+
+-- The player's newest loss, and the newest loss that has a saved location.
+function addon.LatestLoss(player)
+    local newest
+    for _, encounter in ipairs(player.encounters or {}) do
+        if encounter.outcome == "loss" then
+            newest = newest or encounter
+            if addon.ValidLocation(encounter.where) then return encounter, newest end
+        end
+    end
+    return nil, newest
+end

@@ -24,6 +24,14 @@ shows up you get a warning.
   spell icon, amount, and share. Hover a bar for hits, crits, average, and biggest hit.
   Drag the title bar to move
   the window; `x` or Escape closes it.
+- **Share where you lost**: each fight saves where it happened (where you
+  died, for a loss). **Right-click a player** to set a map pin where they
+  last beat you: it shows on your map and minimap, and your chat box opens
+  with the pin's link and a note ("Stabby Brood (31 Rogue) killed me here").
+  Pick a channel and press Enter to share it, or Escape to keep it to
+  yourself. In the fight window, right-click any fight to pin that one.
+  Fights saved before this feature, or where the client hides your position
+  (such as instances), have no location.
 - **Rival warning**: when a player who has beaten you appears on a nameplate,
   your target, or under your mouse, a chat warning (and a raid-warning sound)
   tells you their record against you. It repeats at most every five minutes per

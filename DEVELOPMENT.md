@@ -26,6 +26,24 @@ kit does not exist yet; create it during the first release preparation.
 CurseForge upload needs `## X-Curse-Project-ID` in the TOC and the
 `CF_API_TOKEN` repository secret; neither is set up.
 
+## 2026-11-27: Share a map pin where you lost
+
+- User asked to right-click after a loss and quickly create a shareable map
+  marker.
+- Now each saved fight keeps `where = {map, x, y}` (`C_Map.GetBestMapForUnit`
+  and `GetPlayerMapPosition` when it is saved; a loss is saved at
+  `PLAYER_DEAD`, so it is the death spot). Right-click a player row: pins
+  their newest loss with a location. Right-click a fight in the fight
+  window's list: pins that fight (any outcome). Pinning sets the client's
+  user waypoint (`C_Map.SetUserWaypoint`, super-tracked) and opens the chat
+  box with the waypoint's hyperlink plus "<name> (<level> <class>) killed me
+  here"; nothing is sent automatically. Without the waypoint API the
+  `worldmap:` link is built by hand. Older fights and hidden positions
+  report "No location was saved".
+- Local: checks pass. In game, pending: position reads on Forever, the pin
+  shows on map/minimap, the link opens the map for whoever clicks it, and
+  the chat box opens (`ChatFrameUtil.OpenChat` or `ChatFrame_OpenChat`).
+
 ## 2026-11-27: Split damage dealt by spell when you also hit others
 
 - In game (user): a fight showed one "Your attacks" bar (your whole damage

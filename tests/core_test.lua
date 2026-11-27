@@ -551,6 +551,60 @@ units = {}
 C_DamageMeter, Enum.DamageMeterType = nil, nil
 playerState.name = nil
 
+-- 8c. A loss saves where you died; right-click shares a map pin of it.
+local pinSet, superTracked, chatText
+C_Map = {
+    GetBestMapForUnit = function() return 1431 end,
+    GetPlayerMapPosition = function() return {GetXY = function() return 0.45234, 0.6789 end} end,
+    CanSetUserWaypointOnMap = function() return true end,
+    SetUserWaypoint = function(point) pinSet = point end,
+    GetUserWaypointHyperlink = function() return "PINLINK:" .. pinSet.map end,
+}
+UiMapPoint = {CreateFromCoordinates = function(map, x, y) return {map = map, x = x, y = y} end}
+C_SuperTrack = {SetSuperTrackedUserWaypoint = function(on) superTracked = on end}
+ChatFrame_OpenChat = function(text) chatText = text end
+zone = "Stranglethorn Vale"
+Fire("PLAYER_ENTERING_WORLD")
+playerState.combat, playerState.dead = true, false
+units.target = Rogue()
+Fire("PLAYER_REGEN_DISABLED")
+Fire("UNIT_SPELLCAST_SUCCEEDED", "target", "cast-pin", 1752)
+Tick(5)
+playerState.dead = true
+Fire("PLAYER_DEAD")
+local pinFight = db.zones["Stranglethorn Vale"].players.Stabby.encounters[1]
+assert(pinFight.outcome == "loss" and pinFight.where.map == 1431 and pinFight.where.x == 0.4523
+    and pinFight.where.y == 0.6789, "A loss keeps where it happened")
+playerState.dead, playerState.combat = false, false
+units = {}
+GameTooltip.lines = {}
+addon.rows[1].scripts.OnEnter(addon.rows[1])
+assert(table.concat(GameTooltip.lines, "\n"):find("Right%-click to share a map pin"))
+messages = {}
+addon.rows[1].scripts.OnClick(addon.rows[1], "RightButton")
+assert(pinSet and pinSet.map == 1431 and pinSet.x == 0.4523 and superTracked == true, "Right-click sets the map pin")
+assert(chatText == "PINLINK:1431 Stabby Brood (31 Rogue) killed me here", chatText)
+assert(Find("Map pin set at 45%.2, 67%.9") and Find("Press Enter to share"))
+assert(not (addon.detailWindow and addon.detailWindow.shown and addon.detail.zone == "Stranglethorn Vale"),
+    "Right-click does not open the fight window")
+-- Without the client's pin API the link is built by hand and still goes to chat.
+C_Map.SetUserWaypoint, chatText = nil, nil
+addon.rows[1].scripts.OnClick(addon.rows[1], "RightButton")
+assert(chatText and chatText:find("|Hworldmap:1431:4523:6789|h", 1, true))
+-- Right-click a fight in the fight window's list pins that fight.
+addon.rows[1].scripts.OnClick(addon.rows[1], "LeftButton")
+local pinLine = addon.detailPanes.list.lines[1]
+assert(pinLine.spec.encounter == pinFight and pinLine.spec.tooltip[1]:find("45%.2, 67%.9"))
+chatText = nil
+pinLine.scripts.OnClick(pinLine, "RightButton")
+assert(chatText and chatText:find("killed me here") and pinLine.selectedTexture.shown)
+-- A fight saved without a location says so instead of pinning.
+pinFight.where, chatText, messages = nil, nil, {}
+addon.rows[1].scripts.OnClick(addon.rows[1], "RightButton")
+assert(chatText == nil and Find("No location was saved"))
+addon.HideDetail()
+C_Map, UiMapPoint, C_SuperTrack, ChatFrame_OpenChat = nil, nil, nil, nil
+
 -- 9. Slash commands.
 SlashCmdList.FOREVERHITLIST("")
 assert(not addon.window.shown and db.window.hidden)

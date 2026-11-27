@@ -22,6 +22,10 @@
         "UNKNOWNOBJECT",
         "UISpecialFrames",
         "GameTooltipTextLeft1",
-        "TooltipDataProcessor"
+        "TooltipDataProcessor",
+        "ChatEdit_InsertLink",
+        "ChatFrame_OpenChat",
+        "UiMapPoint",
+        "ChatFrameUtil"
     ]
 }

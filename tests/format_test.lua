@@ -29,4 +29,12 @@ assert(#addon.TopSpells(nil, "spells") == 0)
 local summary = addon.EncounterSummary({outcome = "loss", duration = 65, damageTaken = 1500, damageDone = 300})
 assert(summary:find("Lost") and summary:find("1m 05s") and summary:find("taken 1.5k") and summary:find("dealt 300"))
 
+
+-- Map pins: coordinates as the map shows them, and the shareable chat link.
+assert(addon.FormatCoords(0.4523, 0.6789) == "45.2, 67.9")
+local pinLink = addon.MapPinLink({map = 1431, x = 0.45234, y = 0.6789})
+assert(pinLink:find("|Hworldmap:1431:4523:6789|h", 1, true) and pinLink:find("Map Pin Location", 1, true))
+local share = addon.PinShareText("LINK", {name = "Stabby", level = 31, class = "Rogue"}, {outcome = "loss"})
+assert(share == "LINK Stabby (31 Rogue) killed me here", share)
+assert(addon.PinShareText("LINK", {name = "Stabby"}, {outcome = "win"}) == "LINK Stabby - I won a fight here")
 print("format tests passed")

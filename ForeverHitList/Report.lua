@@ -43,6 +43,10 @@ function addon.FightLines(player, selected)
         Add(lines, date("%m/%d %H:%M", encounter.ended or 0) .. "  " .. addon.OutcomeText(encounter.outcome),
             addon.FormatDuration(encounter.duration), "text", encounter)
         lines[#lines].selected = encounter == selected
+        if addon.ValidLocation(encounter.where) then
+            lines[#lines].tooltip = {"Right-click to share a map pin of where this fight was ("
+                .. addon.FormatCoords(encounter.where.x, encounter.where.y) .. ")."}
+        end
     end
     return lines
 end

@@ -57,8 +57,11 @@ local function QueueMeter(result)
     StartUpdates()
 end
 
+-- Each fight keeps where it ended; a loss is saved where you died.
 local function Save(results)
+    local where = #results > 0 and addon.PlayerLocation() or nil
     for _, result in ipairs(results) do
+        result.encounter.where = where
         addon.RecordEncounter(db, result.zone, result.enemy, result.encounter)
         QueueMeter(result)
     end

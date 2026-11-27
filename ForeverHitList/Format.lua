@@ -87,3 +87,25 @@ function addon.EncounterSummary(encounter)
         .. "  taken " .. addon.FormatNumber(encounter.damageTaken)
         .. "  dealt " .. addon.FormatNumber(encounter.damageDone)
 end
+
+-- Map coordinates (0-1) as the map shows them: "45.2, 67.8".
+function addon.FormatCoords(x, y)
+    return string.format("%.1f, %.1f", (x or 0) * 100, (y or 0) * 100)
+end
+
+-- A chat link to a spot on the world map, the same as the client's map pin
+-- link: clicking it opens the map there and lets the reader set the pin.
+function addon.MapPinLink(where)
+    return string.format("|cffffff00|Hworldmap:%d:%d:%d|h[|A:Waypoint-MapPin-ChatIcon:13:13:0:0|a Map Pin Location]|h|r",
+        where.map, math.floor(where.x * 10000 + 0.5), math.floor(where.y * 10000 + 0.5))
+end
+
+-- What goes in the chat box with the pin, ready to send or edit.
+function addon.PinShareText(link, player, encounter)
+    local who = addon.DisplayName and addon.DisplayName(player) or player.name
+    local what = encounter.outcome == "loss" and " killed me here" or
+        (encounter.outcome == "win" and " - I won a fight here" or " - fought here")
+    local level = type(player.level) == "number" and player.level > 0 and (" (" .. player.level
+        .. (player.class and " " .. player.class or "") .. ")") or ""
+    return link .. " " .. who .. level .. what
+end

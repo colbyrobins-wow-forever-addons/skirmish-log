@@ -74,4 +74,16 @@ assert(db.zones.Duskwood == nil and db.zones.Westfall ~= nil, "Clearing one zone
 addon.ClearAll(db)
 assert(next(db.zones) == nil)
 
+
+-- Locations and the newest loss to pin.
+assert(addon.ValidLocation({map = 1431, x = 0.5, y = 0.25}))
+assert(not addon.ValidLocation({map = 1431, x = 1.5, y = 0.25}) and not addon.ValidLocation({x = 0.5, y = 0.5}))
+assert(not addon.ValidLocation(nil))
+local here = {map = 1431, x = 0.5, y = 0.25}
+local fights = {encounters = {{outcome = "win", where = here}, {outcome = "loss"},
+    {outcome = "loss", where = here}, {outcome = "loss", where = here}}}
+local located, newest = addon.LatestLoss(fights)
+assert(located == fights.encounters[3] and newest == fights.encounters[2],
+    "The newest loss with a location is pinned; a win is skipped")
+assert(addon.LatestLoss({encounters = {{outcome = "win", where = here}}}) == nil)
 print("store tests passed")

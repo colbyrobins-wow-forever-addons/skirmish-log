@@ -11,4 +11,5 @@ read_globals = {
     "UNKNOWNOBJECT", "C_Spell", "GetSpellInfo", "GetSpellTexture", "IsHarmfulSpell", "GetRealZoneText", "GetZoneText",
     "RAID_CLASS_COLORS", "CUSTOM_CLASS_COLORS", "CombatLogGetCurrentEventInfo", "UISpecialFrames",
     "C_TooltipInfo", "C_NamePlate", "TooltipDataProcessor", "Enum", "GameTooltipTextLeft1", "C_DamageMeter",
+    "C_Map", "UiMapPoint", "C_SuperTrack", "ChatFrameUtil", "ChatEdit_InsertLink", "ChatFrame_OpenChat",
 }

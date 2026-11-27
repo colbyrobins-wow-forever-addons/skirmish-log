@@ -40,9 +40,14 @@ local function Scroll(pane, delta)
     addon.RenderDetail()
 end
 
-local function LineClicked(line)
+local function LineClicked(line, button)
     local spec = line.spec
     if not spec or not spec.encounter then return end
+    if button == "RightButton" then
+        local player = CurrentPlayer()
+        if player then addon.ShareFightLocation(player, spec.encounter) end
+        return
+    end
     state.encounter, panes.main.offset = spec.encounter, 0
     addon.RenderDetail()
 end
@@ -83,7 +88,7 @@ local function CreateLine(pane, index)
     line.highlight = line:CreateTexture(nil, "HIGHLIGHT")
     line.highlight:SetAllPoints()
     line.highlight:SetColorTexture(1, 1, 1, 0.12)
-    line:RegisterForClicks("LeftButtonUp")
+    line:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     line:SetScript("OnClick", LineClicked)
     line:SetScript("OnEnter", LineEnter)
     line:SetScript("OnLeave", function() GameTooltip:Hide() end)
