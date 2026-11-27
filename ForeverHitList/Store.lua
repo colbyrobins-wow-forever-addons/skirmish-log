@@ -130,15 +130,27 @@ function addon.ZoneTotals(db, zone)
     return totals
 end
 
--- Zones with saved data, alphabetical, with `current` included even if empty.
-function addon.ZoneNames(db, current)
-    local names, seen = {}, {}
-    for zone in pairs(db.zones) do
-        names[#names + 1], seen[zone] = zone, true
+-- Zones with at least one recorded fight, most recent fight first, each with
+-- {zone, players, wins, losses, draws, last}.
+function addon.RecordedZones(db)
+    local list = {}
+    for zone, record in pairs(db.zones) do
+        local entry = {zone = zone, players = 0, wins = 0, losses = 0, draws = 0, last = 0}
+        for _, player in pairs(record.players) do
+            if player.wins + player.losses + player.draws > 0 then
+                entry.players = entry.players + 1
+                entry.wins, entry.losses = entry.wins + player.wins, entry.losses + player.losses
+                entry.draws = entry.draws + player.draws
+                entry.last = math.max(entry.last, player.last)
+            end
+        end
+        if entry.players > 0 then list[#list + 1] = entry end
     end
-    if current and not seen[current] then names[#names + 1] = current end
-    table.sort(names)
-    return names
+    table.sort(list, function(a, b)
+        if a.last ~= b.last then return a.last > b.last end
+        return a.zone < b.zone
+    end)
+    return list
 end
 
 -- Total record against one player across every zone.

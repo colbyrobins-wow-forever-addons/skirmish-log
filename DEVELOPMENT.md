@@ -26,6 +26,16 @@ kit does not exist yet; create it during the first release preparation.
 CurseForge upload needs `## X-Curse-Project-ID` in the TOC and the
 `CF_API_TOKEN` repository secret; neither is set up.
 
+## 2026-11-26: Zone menu
+
+- The zone name is now a button that opens a menu of zones with recorded
+  fights (most recent first, players and record, current zone marked), plus
+  "Back to <current zone>" while viewing another. Zones with no fights,
+  including the current one, are not listed. Escape closes it. The `<` `>`
+  zone arrows are removed; the menu replaces them.
+- Local: checks pass (six suites). In game, pending: menu opens below the zone
+  name, scrolls past 12 zones, and switches the list. `/reload` loads it.
+
 ## 2026-11-26: First name and surname
 
 - User asked to show "both names" for each player; read as the Forever

@@ -298,6 +298,8 @@ units = {}
 zone = "Westfall"
 Fire("ZONE_CHANGED_NEW_AREA")
 assert(addon.ViewedZone() == "Westfall" and #addon.SortedPlayers(db, "Westfall") == 0)
+local emptyEntries = addon.ZoneMenuEntries()
+assert(#emptyEntries == 1 and emptyEntries[1].zone == "Duskwood", "The zone menu lists only zones with fights")
 assert(db.zones.Duskwood.players.Stabby.losses == 3)
 
 -- The window lists the most recent fight first.
@@ -410,6 +412,37 @@ detail.close.scripts.OnClick(detail.close)
 assert(not detail.shown)
 addon.rows[1].scripts.OnClick(addon.rows[1])
 assert(detail.shown and detail.record.text:find("Westfall"), "Clicking a row switches the window to that player")
+
+-- Clicking the zone name opens a menu of zones with recorded fights.
+local function MenuRows()
+    local shown = {}
+    for _, row in ipairs(addon.zoneMenu.rows) do
+        if row.shown and row.entry then shown[#shown + 1] = row end
+    end
+    return shown
+end
+local zoneButton = addon.window.zoneButton
+zoneButton.scripts.OnClick(zoneButton)
+assert(addon.zoneMenu.shown)
+local menuRows = MenuRows()
+assert(#menuRows == 2 and menuRows[1].entry.zone == "Westfall" and menuRows[2].entry.zone == "Duskwood",
+    "Most recent zone first")
+assert(menuRows[1].left.text:find("(here)", 1, true) and menuRows[1].selectedTexture.shown)
+assert(menuRows[1].right.text:find("2 players  1%-1") and menuRows[2].right.text:find("1 player  "))
+menuRows[2].scripts.OnClick(menuRows[2])
+assert(not addon.zoneMenu.shown and addon.ViewedZone() == "Duskwood")
+assert(addon.window.zone.text:find("(viewing)", 1, true) and addon.window.zone.text:find("Duskwood"))
+assert(addon.rows[1].entry.key == "Stabby" and addon.rows[1].right.text:find("1%-3"), "Shows Duskwood's history")
+zoneButton.scripts.OnClick(zoneButton)
+menuRows = MenuRows()
+assert(menuRows[1].entry.zone == "Westfall" and menuRows[1].left.text:find("Back to Westfall"))
+assert(menuRows[3].entry.zone == "Duskwood" and menuRows[3].selectedTexture.shown)
+zoneButton.scripts.OnClick(zoneButton)
+assert(not addon.zoneMenu.shown, "Clicking the zone name again closes the menu")
+zoneButton.scripts.OnClick(zoneButton)
+MenuRows()[1].scripts.OnClick(MenuRows()[1])
+assert(addon.ViewedZone() == "Westfall" and addon.view.zone == nil, "Back returns to the current zone")
+assert(UISpecialFrames[1] == "ForeverHitListZoneMenu", "Escape closes the zone menu")
 
 -- 8. Clear needs a second click; the first click alone keeps everything.
 local clear = addon.window.clear

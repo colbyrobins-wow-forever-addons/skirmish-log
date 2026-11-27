@@ -13,3 +13,4 @@
   the surname.
 - Warns in chat, with a sound, when a player who has beaten you is near.
 - Keeps records per zone until you clear them with the **Clear** button.
+  Click the zone name to view any zone with recorded fights.

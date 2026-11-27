@@ -28,8 +28,10 @@ shows up you get a warning.
   your target, or under your mouse, a chat warning (and a raid-warning sound)
   tells you their record against you. It repeats at most every five minutes per
   player. A `NEARBY` tag also marks their row for a minute.
-- **Saved per zone, kept until you clear it.** Use `<` and `>` to look at other
-  zones. Nothing is ever deleted automatically.
+- **Saved per zone, kept until you clear it.** Click the zone name to pick
+  another zone's history. The menu lists only zones with recorded fights, most
+  recent first, with player count and record; **Back to** returns to the zone
+  you are in. Nothing is ever deleted automatically.
 - **Clear** clears the zone you are viewing: click it, then click again within
   three seconds. Shift-click twice clears every zone.
 - Drag the title bar to move, drag the corner to resize, scroll to see more.

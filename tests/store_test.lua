@@ -38,8 +38,16 @@ assert(#addon.SortedPlayers(db, "Nowhere") == 0)
 local totals = addon.ZoneTotals(db, "Duskwood")
 assert(totals.players == 2 and totals.wins == 2 and totals.losses == 2)
 
-local names = addon.ZoneNames(db, "Stormwind City")
-assert(#names == 3 and names[1] == "Duskwood" and names[2] == "Stormwind City" and names[3] == "Westfall")
+-- Only zones with recorded fights, most recent fight first.
+db.zones["Empty Zone"] = {players = {}}
+db.zones["Zero Fights"] = {players = {Nobody = {name = "Nobody", wins = 0, losses = 0, draws = 0, last = 0,
+    encounters = {}}}}
+local zones = addon.RecordedZones(db)
+assert(#zones == 2 and zones[1].zone == "Westfall" and zones[2].zone == "Duskwood")
+assert(zones[1].players == 1 and zones[1].draws == 1 and zones[1].last == 400)
+assert(zones[2].players == 2 and zones[2].wins == 2 and zones[2].losses == 2 and zones[2].last == 300)
+db.zones["Empty Zone"], db.zones["Zero Fights"] = nil, nil
+assert(#addon.RecordedZones({zones = {}}) == 0)
 
 local rival = addon.RivalRecord(db, "Stabby")
 assert(rival.wins == 1 and rival.losses == 2 and rival.draws == 1 and rival.last == 400)

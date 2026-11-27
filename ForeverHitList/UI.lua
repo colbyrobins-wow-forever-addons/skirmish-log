@@ -160,6 +160,7 @@ function addon.RefreshUI()
     local totals = addon.ZoneTotals(db, zone)
     local current = zone == addon.currentZone
     window.zone:SetText((current and "" or "|cffaaaaaa(viewing)|r ") .. zone)
+    if addon.RenderZoneMenu then addon.RenderZoneMenu() end
     window.totals:SetText(totals.players .. " players  |cff4dff4d" .. totals.wins .. "W|r |cffff4d4d"
         .. totals.losses .. "L|r  " .. addon.FormatRatio(totals.wins, totals.losses))
     window.empty:SetShown(#list == 0)
@@ -197,17 +198,123 @@ function addon.RefreshUI()
     end
 end
 
-local function CycleZone(step)
-    local names = addon.ZoneNames(db, addon.currentZone)
-    if #names == 0 then return end
-    local viewed, index = addon.ViewedZone(), 1
-    for position, name in ipairs(names) do
-        if name == viewed then index = position end
-    end
-    local zone = names[(index - 1 + step) % #names + 1]
+-- Zone menu: click the zone name to pick a zone with recorded fights.
+local MENU_ROWS = 12
+local MENU_ROW_HEIGHT = 16
+local menu
+
+local function SelectZone(zone)
     view.zone = zone ~= addon.currentZone and zone or nil
     view.offset = 0
+    if menu then menu:Hide() end
     addon.RefreshUI()
+end
+
+-- Menu entries: a way back to the current zone while viewing another, then
+-- every zone with recorded fights, most recent first.
+function addon.ZoneMenuEntries()
+    local entries = {}
+    local viewed = addon.ViewedZone()
+    if view.zone and addon.currentZone then
+        entries[#entries + 1] = {zone = addon.currentZone,
+            text = "|cff66ccff< Back to " .. addon.currentZone .. "|r"}
+    end
+    for _, entry in ipairs(addon.RecordedZones(db)) do
+        local here = entry.zone == addon.currentZone and "  |cffaaaaaa(here)|r" or ""
+        entries[#entries + 1] = {
+            zone = entry.zone, selected = entry.zone == viewed,
+            text = entry.zone .. here,
+            right = entry.players .. (entry.players == 1 and " player  " or " players  ")
+                .. addon.FormatRecord(entry.wins, entry.losses),
+        }
+    end
+    if #entries == 0 then entries[1] = {text = "|cff999999No recorded fights yet.|r"} end
+    return entries
+end
+
+local function MenuRow(index)
+    local row = CreateFrame("Button", nil, menu)
+    row:SetHeight(MENU_ROW_HEIGHT)
+    row:SetPoint("TOPLEFT", menu, "TOPLEFT", 3, -(3 + (index - 1) * MENU_ROW_HEIGHT))
+    row:SetPoint("RIGHT", menu, "RIGHT", -3, 0)
+    row.selectedTexture = row:CreateTexture(nil, "BACKGROUND")
+    row.selectedTexture:SetAllPoints()
+    row.selectedTexture:SetColorTexture(1, 0.82, 0, 0.18)
+    row.highlight = row:CreateTexture(nil, "HIGHLIGHT")
+    row.highlight:SetAllPoints()
+    row.highlight:SetColorTexture(1, 1, 1, 0.12)
+    row.right = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.right:SetPoint("RIGHT", -4, 0)
+    row.left = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.left:SetPoint("LEFT", 4, 0)
+    row.left:SetPoint("RIGHT", row.right, "LEFT", -6, 0)
+    row.left:SetJustifyH("LEFT")
+    row.left:SetWordWrap(false)
+    row:RegisterForClicks("LeftButtonUp")
+    row:SetScript("OnClick", function(self)
+        if self.entry and self.entry.zone then SelectZone(self.entry.zone) end
+    end)
+    row:EnableMouseWheel(true)
+    row:SetScript("OnMouseWheel", function(_, delta) menu:GetScript("OnMouseWheel")(menu, delta) end)
+    menu.rows[index] = row
+    return row
+end
+
+function addon.RenderZoneMenu()
+    if not menu or not menu:IsShown() then return end
+    local entries = addon.ZoneMenuEntries()
+    local count = math.min(MENU_ROWS, #entries)
+    menu.offset = math.max(0, math.min(menu.offset, #entries - count))
+    menu:SetSize(math.max(220, window:GetWidth() - 8), count * MENU_ROW_HEIGHT + 6)
+    for index = 1, math.max(count, #menu.rows) do
+        local row = menu.rows[index] or (index <= count and MenuRow(index))
+        local entry = index <= count and entries[menu.offset + index]
+        if row then
+            row.entry = entry or nil
+            if entry then
+                row.left:SetText(entry.text)
+                row.right:SetText(entry.right or "")
+                row.selectedTexture:SetShown(entry.selected == true)
+                row.highlight:SetShown(entry.zone ~= nil)
+                row:Show()
+            else
+                row:Hide()
+            end
+        end
+    end
+end
+
+local function CreateZoneMenu(anchor)
+    menu = CreateFrame("Frame", "ForeverHitListZoneMenu", window,
+        BackdropTemplateMixin and "BackdropTemplate" or nil)
+    addon.zoneMenu = menu
+    menu.rows, menu.offset = {}, 0
+    menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", -2, -2)
+    menu:SetFrameStrata("DIALOG")
+    menu:SetClampedToScreen(true)
+    menu:EnableMouse(true)
+    if menu.SetBackdrop then
+        menu:SetBackdrop({bgFile = WHITE, edgeFile = WHITE, edgeSize = 1})
+        menu:SetBackdropColor(0.06, 0.06, 0.08, 0.97)
+        menu:SetBackdropBorderColor(0.4, 0.4, 0.4, 1)
+    end
+    menu:EnableMouseWheel(true)
+    menu:SetScript("OnMouseWheel", function(_, delta)
+        menu.offset = math.max(0, menu.offset - delta)
+        addon.RenderZoneMenu()
+    end)
+    if UISpecialFrames then table.insert(UISpecialFrames, "ForeverHitListZoneMenu") end
+    menu:Hide()
+end
+
+local function ToggleZoneMenu()
+    if menu:IsShown() then
+        menu:Hide()
+        return
+    end
+    menu.offset = 0
+    menu:Show()
+    addon.RenderZoneMenu()
 end
 
 -- Clear asks for a second click within a few seconds. Shift-click clears every zone.
@@ -291,19 +398,36 @@ function addon.CreateWindow(savedDB)
         "Clear this zone's records: click twice.\nShift-click twice to clear every zone.", ClearClicked)
     clear:SetPoint("RIGHT", close, "LEFT", -2, 0)
     window.clear = clear
-    local nextZone = FlatButton(title, ">", 16, "Next saved zone", function() CycleZone(1) end)
-    nextZone:SetPoint("RIGHT", clear, "LEFT", -2, 0)
-    local previousZone = FlatButton(title, "<", 16, "Previous saved zone", function() CycleZone(-1) end)
-    previousZone:SetPoint("RIGHT", nextZone, "LEFT", -1, 0)
-
-    window.zone = window:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    window.zone:SetPoint("TOPLEFT", 6, -(TITLE_HEIGHT + 3))
-    window.zone:SetJustifyH("LEFT")
     window.totals = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     window.totals:SetPoint("TOPRIGHT", -6, -(TITLE_HEIGHT + 3))
     window.totals:SetJustifyH("RIGHT")
-    window.zone:SetPoint("RIGHT", window.totals, "LEFT", -6, 0)
+    -- The zone name is a button that opens the zone menu.
+    local zoneButton = CreateFrame("Button", nil, window)
+    zoneButton:SetPoint("TOPLEFT", 4, -(TITLE_HEIGHT + 1))
+    zoneButton:SetPoint("RIGHT", window.totals, "LEFT", -6, 0)
+    zoneButton:SetHeight(SUMMARY_HEIGHT)
+    local arrow = zoneButton:CreateTexture(nil, "OVERLAY")
+    arrow:SetSize(10, 10)
+    arrow:SetPoint("LEFT", 2, 0)
+    arrow:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
+    local zoneHighlight = zoneButton:CreateTexture(nil, "HIGHLIGHT")
+    zoneHighlight:SetAllPoints()
+    zoneHighlight:SetColorTexture(1, 1, 1, 0.1)
+    window.zone = zoneButton:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    window.zone:SetPoint("LEFT", arrow, "RIGHT", 3, 0)
+    window.zone:SetPoint("RIGHT", 0, 0)
+    window.zone:SetJustifyH("LEFT")
     window.zone:SetWordWrap(false)
+    zoneButton:RegisterForClicks("LeftButtonUp")
+    zoneButton:SetScript("OnClick", function() ToggleZoneMenu() end)
+    zoneButton:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("Click to see another zone's history", 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    zoneButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    window.zoneButton = zoneButton
+    CreateZoneMenu(zoneButton)
     window.empty = window:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     window.empty:SetPoint("TOPLEFT", 8, -(TITLE_HEIGHT + SUMMARY_HEIGHT + 8))
     window.empty:SetPoint("RIGHT", -8, 0)
