@@ -22,9 +22,9 @@ description, logo, and other project fields are updated by hand.
 | Suggested slug | skirmish-log |
 | Summary | Records every enemy player you fight in each zone, with your win/loss record, a damage breakdown, shareable map pins, and rival warnings. |
 | Project class | Addons |
-| Main category | PvP |
-| Additional category | Combat |
-| Logo | None yet. Optional; see the icon prompt below. |
+| Main category | PvP (the parent category, not Arena or Battlegrounds: fights are world PvP) |
+| Additional categories | Combat (damage breakdown), Map & Minimap (map pins) |
+| Logo | `project-icon.png` in this folder, 512 × 512 PNG, rendered from `../assets/skirmish-log-icon.svg` (original artwork) |
 | Description | Paste `curseforge-description.md` using Markdown mode |
 | Comments | Enabled for feedback |
 | Experimental | Off for normal distribution |
@@ -71,7 +71,7 @@ an in-game screenshot.
 ## Copy-ready upload assistant prompt
 
 ```text
-Help me create a new CurseForge World of Warcraft addon project named Skirmish Log. Use the metadata and exact copy in release/UPLOAD-GUIDE.md and release/curseforge-description.md. Choose the MIT License. Main category PvP, additional category Combat. Set the source link to https://github.com/colbyrobins-wow-forever-addons/skirmish-log and the issues link to https://github.com/colbyrobins-wow-forever-addons/skirmish-log/issues. There are no required addon dependencies. Select Forever / 1.60.1 only for any file; do not claim compatibility with Retail or Classic Era. Prepare all fields for review and stop before final public submission.
+Help me create a new CurseForge World of Warcraft addon project named Skirmish Log. Use the metadata and exact copy in release/UPLOAD-GUIDE.md and release/curseforge-description.md. Choose the MIT License. Main category PvP, additional categories Combat and Map & Minimap. Upload release/project-icon.png as the project logo. Set the source link to https://github.com/colbyrobins-wow-forever-addons/skirmish-log and the issues link to https://github.com/colbyrobins-wow-forever-addons/skirmish-log/issues. There are no required addon dependencies. Select Forever / 1.60.1 only for any file; do not claim compatibility with Retail or Classic Era. Prepare all fields for review and stop before final public submission.
 ```
 
 ## Optional icon prompt

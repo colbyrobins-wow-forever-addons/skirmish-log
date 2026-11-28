@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Skirmish Log project icon: crossed swords behind an open fight log, with a map pin. Original artwork. -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="70%">
+      <stop offset="0" stop-color="#7a1616"/>
+      <stop offset="0.55" stop-color="#3a0909"/>
+      <stop offset="1" stop-color="#0e0304"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="40%" r="40%">
+      <stop offset="0" stop-color="#ffb060" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ffb060" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="blade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f4f7fb"/>
+      <stop offset="0.5" stop-color="#c3ccd8"/>
+      <stop offset="0.51" stop-color="#8b96a6"/>
+      <stop offset="1" stop-color="#5d6776"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe08a"/>
+      <stop offset="1" stop-color="#b07a1e"/>
+    </linearGradient>
+    <linearGradient id="pageL" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#d9c08c"/>
+      <stop offset="1" stop-color="#f6e7c1"/>
+    </linearGradient>
+    <linearGradient id="pageR" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f6e7c1"/>
+      <stop offset="1" stop-color="#d9c08c"/>
+    </linearGradient>
+    <linearGradient id="pin" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff5a4e"/>
+      <stop offset="1" stop-color="#a8121a"/>
+    </linearGradient>
+    <g id="sword">
+      <path d="M-15,105 L-15,-150 L0,-192 L15,-150 L15,105 Z" fill="url(#blade)" stroke="#2b3038" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M0,-160 L0,95" stroke="#6f7a8a" stroke-width="3"/>
+      <rect x="-58" y="102" width="116" height="20" rx="8" fill="url(#gold)" stroke="#5a3c0c" stroke-width="4"/>
+      <rect x="-10" y="122" width="20" height="50" rx="4" fill="#5a3418" stroke="#2a160a" stroke-width="4"/>
+      <circle cx="0" cy="184" r="15" fill="url(#gold)" stroke="#5a3c0c" stroke-width="4"/>
+    </g>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect width="512" height="512" fill="url(#glow)"/>
+
+  <use xlink:href="#sword" transform="translate(256,214) rotate(-42) scale(0.92)"/>
+  <use xlink:href="#sword" transform="translate(256,214) rotate(42) scale(0.92)"/>
+
+  <!-- Book shadow, cover, pages -->
+  <ellipse cx="256" cy="452" rx="170" ry="18" fill="#000" opacity="0.45"/>
+  <path d="M256,330 Q184,302 92,308 L86,436 Q178,430 256,458 Q334,430 426,436 L420,308 Q328,302 256,330 Z"
+        fill="#4e2410" stroke="#1e0c04" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M256,320 Q190,292 108,296 L102,420 Q184,414 256,442 Z" fill="url(#pageL)" stroke="#6b4a24" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M256,320 Q322,292 404,296 L410,420 Q328,414 256,442 Z" fill="url(#pageR)" stroke="#6b4a24" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M256,320 L256,442" stroke="#8a6434" stroke-width="4"/>
+  <g stroke="#a3845a" stroke-width="5" stroke-linecap="round" fill="none" opacity="0.85">
+    <path d="M128,326 Q190,322 236,344"/>
+    <path d="M127,352 Q190,348 236,370"/>
+    <path d="M126,378 Q190,374 236,396"/>
+    <path d="M125,404 Q170,401 206,412"/>
+    <path d="M276,344 Q300,333 330,327"/>
+    <path d="M276,370 Q298,360 322,354"/>
+    <path d="M276,396 Q304,386 340,382"/>
+  </g>
+
+  <!-- Map pin on the right page -->
+  <ellipse cx="352" cy="404" rx="20" ry="6" fill="#3a1a08" opacity="0.45"/>
+  <g transform="translate(352,334)">
+    <path d="M0,70 C-8,52 -40,22 -40,-4 A40,40 0 0 1 40,-4 C40,22 8,52 0,70 Z" fill="url(#pin)" stroke="#4a0608" stroke-width="5" stroke-linejoin="round"/>
+    <circle cx="0" cy="-4" r="15" fill="#fbecd0" stroke="#4a0608" stroke-width="4"/>
+  </g>
+</svg>
