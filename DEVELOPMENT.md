@@ -2,7 +2,7 @@
 
 Skirmish Log (folder and code name `SkirmishLog`) records fights with enemy players per zone. Features and fixes
 are tested in game before a release version is established. The TOC stays at
-the last released version (`0.1.0`, released 2026-11-28) throughout development.
+the last released version (`0.1.1`, released 2026-11-28) throughout development.
 
 ## Development cycle
 
@@ -41,3 +41,15 @@ Entries for released versions are in `docs/development-history.md`.
   message says which.
 - Local: checks pass. In game, pending: the box header reads General, and
   Enter posts the pin link there.
+
+## 2026-11-28: Release preparation 0.1.1
+
+- User asked to push a new version. Recorded as release authorization, not
+  in-game confirmation: the General chat share (and the 0.1.0 items pending
+  in game) have not been confirmed in game.
+- Version 0.1.1: patch, since the only player-facing change adjusts the
+  existing map pin share. TOC version, CHANGELOG, `changelog-0.1.1.md`, and
+  `UPLOAD-GUIDE.md` updated; the CurseForge description already describes
+  General chat. Screenshots in `release/screenshots/` are new since 0.1.0.
+- Runtime files: only the TOC version differs from the test build `1e5c993`.
+- Local: checks pass.

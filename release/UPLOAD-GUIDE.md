@@ -1,6 +1,6 @@
 # CurseForge upload kit
 
-Current prepared release: **0.1.0**. Follow `../DEVELOPMENT.md` for development,
+Current prepared release: **0.1.1**. Follow `../DEVELOPMENT.md` for development,
 in-game acceptance, and release preparation. Public upload is a separate step.
 
 ## Automated upload
@@ -37,12 +37,12 @@ Check that the proposed name is available before submitting.
 
 ## File upload fields
 
-- File: `dist/SkirmishLog-0.1.0.zip` (manual uploads only; CI uploads its own).
-- Display name: **Skirmish Log 0.1.0 — Forever**.
+- File: `dist/SkirmishLog-0.1.1.zip` (manual uploads only; CI uploads its own).
+- Display name: **Skirmish Log 0.1.1 — Forever**.
 - Game version type/flavor: **Forever**.
 - Supported game version: **1.60.1** (interface 16001).
 - Release type: **Release**.
-- Changelog: paste `changelog-0.1.0.md`.
+- Changelog: paste `changelog-0.1.1.md`.
 - Dependencies / related projects: none required.
 
 If Forever or 1.60.1 is unavailable in your upload form, stop and verify the
@@ -58,7 +58,7 @@ or Classic Era.
 4. Copy the project ID from the project page (About This Project) into the TOC
    as `## X-Curse-Project-ID: <id>`, and set the `CF_API_TOKEN` secret on the
    GitHub repository (token from CurseForge → API Tokens).
-5. Push the `v0.1.0` tag; CI uploads the file. Or upload the ZIP by hand with
+5. Push the `v0.1.1` tag; CI uploads the file. Or upload the ZIP by hand with
    the file fields above.
 6. Submit for moderation and watch the project notifications for approval or
    requested changes.

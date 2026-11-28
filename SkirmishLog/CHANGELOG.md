@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 - 2026-11-28
 
 - Sharing a map pin (right-click) now opens the chat box on General chat,
   ready to post with Enter. If you are not in General, it opens on your
