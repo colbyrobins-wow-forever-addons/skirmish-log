@@ -181,7 +181,7 @@ local function NewPane(name, left, width)
 end
 
 local function CreateWindow()
-    window = CreateFrame("Frame", "ForeverHitListDetail", UIParent,
+    window = CreateFrame("Frame", "SkirmishLogDetail", UIParent,
         BackdropTemplateMixin and "BackdropTemplate" or nil)
     addon.detailWindow = window
     window:SetSize(WIDTH, HEIGHT)
@@ -196,7 +196,7 @@ local function CreateWindow()
         window:SetBackdropBorderColor(0, 0, 0, 1)
     end
     -- Escape closes it, like other popup windows.
-    if UISpecialFrames then table.insert(UISpecialFrames, "ForeverHitListDetail") end
+    if UISpecialFrames then table.insert(UISpecialFrames, "SkirmishLogDetail") end
 
     local title = CreateFrame("Frame", nil, window)
     title:SetPoint("TOPLEFT", 1, -1)

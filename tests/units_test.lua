@@ -1,8 +1,8 @@
 local addon = {}
 local secret = {}
 issecretvalue = function(value) return value == secret end
-assert(loadfile("ForeverHitList/Store.lua"))("ForeverHitList", addon)
-assert(loadfile("ForeverHitList/Units.lua"))("ForeverHitList", addon)
+assert(loadfile("SkirmishLog/Store.lua"))("SkirmishLog", addon)
+assert(loadfile("SkirmishLog/Units.lua"))("SkirmishLog", addon)
 
 -- Surname: the word right after the player's own name in displayed text.
 assert(addon.SurnameFrom("Hyperion Brood", "Hyperion") == "Brood")

@@ -4,7 +4,7 @@
 # and python3.
 set -euo pipefail
 
-addon=ForeverHitList
+addon=SkirmishLog
 
 echo "== luacheck"
 luacheck "$addon"

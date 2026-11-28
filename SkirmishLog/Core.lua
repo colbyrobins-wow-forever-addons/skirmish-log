@@ -400,7 +400,7 @@ end
 local function NameReport()
     local name, realm = Call(UnitName, "target")
     if type(name) ~= "string" then
-        Message("Target a player, then type /fhl name.")
+        Message("Target a player, then type /skirmish name.")
         return
     end
     Message("Name check for your target. UnitName: \"" .. name .. "\"")
@@ -473,19 +473,19 @@ function addon.SlashCommand(input)
     elseif command == "meter" then
         MeterReport()
     else
-        Message("/fhl  show or hide the window")
-        Message("/fhl lock | unlock | reset")
-        Message("/fhl alerts on|off  - warn when a player who beat you is near")
-        Message("/fhl sound on|off  - play a sound with that warning")
-        Message("/fhl status  - what this client lets the addon see")
-        Message("/fhl name  - check where your target's surname can be read")
-        Message("/fhl meter  - show what the client's damage meter recorded last fight")
+        Message("/skirmish  show or hide the window")
+        Message("/skirmish lock | unlock | reset")
+        Message("/skirmish alerts on|off  - warn when a player who beat you is near")
+        Message("/skirmish sound on|off  - play a sound with that warning")
+        Message("/skirmish status  - what this client lets the addon see")
+        Message("/skirmish name  - check where your target's surname can be read")
+        Message("/skirmish meter  - show what the client's damage meter recorded last fight")
     end
 end
 
 local function Initialize()
-    db = addon.NormalizeDB(ForeverHitListDB)
-    ForeverHitListDB = db
+    db = addon.NormalizeDB(SkirmishLogDB)
+    SkirmishLogDB = db
     addon.db = db
     addon.currentZone = addon.ZoneName(addon.ZoneText())
     addon.CreateWindow(db)
@@ -496,10 +496,8 @@ local function Initialize()
         addon.combatLog = SafeRegister("COMBAT_LOG_EVENT_UNFILTERED")
     end
     HookTooltip()
-    SLASH_FOREVERHITLIST1 = "/fhl"
-    SLASH_FOREVERHITLIST2 = "/hitlist"
-    SLASH_FOREVERHITLIST3 = "/skirmish"
-    SlashCmdList.FOREVERHITLIST = addon.SlashCommand
+    SLASH_SKIRMISHLOG1 = "/skirmish"
+    SlashCmdList.SKIRMISHLOG = addon.SlashCommand
 end
 
 frame:SetScript("OnEvent", function(_, event, ...)

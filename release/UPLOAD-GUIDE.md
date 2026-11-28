@@ -6,7 +6,7 @@ in-game acceptance, and release preparation. Public upload is a separate step.
 ## Automated upload
 
 Pushing a `v<version>` tag runs `.github/workflows/ci-release.yml`, which creates
-the GitHub Release and uploads the packaged ZIP (one `ForeverHitList` folder) to
+the GitHub Release and uploads the packaged ZIP (one `SkirmishLog` folder) to
 CurseForge as Forever / 1.60.1, type Release, with `changelog-<version>.md` as its
 changelog. CurseForge upload needs the `CF_API_TOKEN` repository secret and
 `## X-Curse-Project-ID` in the TOC; without them the job warns and skips
@@ -36,7 +36,7 @@ Check that the proposed name is available before submitting.
 
 ## File upload fields
 
-- File: `dist/ForeverHitList-0.1.0.zip` (manual uploads only; CI uploads its own).
+- File: `dist/SkirmishLog-0.1.0.zip` (manual uploads only; CI uploads its own).
 - Display name: **Skirmish Log 0.1.0 — Forever**.
 - Game version type/flavor: **Forever**.
 - Supported game version: **1.60.1** (interface 16001).

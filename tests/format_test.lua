@@ -1,5 +1,5 @@
 local addon = {}
-assert(loadfile("ForeverHitList/Format.lua"))("ForeverHitList", addon)
+assert(loadfile("SkirmishLog/Format.lua"))("SkirmishLog", addon)
 
 assert(addon.FormatAgo(5) == "now" and addon.FormatAgo(125) == "2m")
 assert(addon.FormatAgo(7200) == "2h" and addon.FormatAgo(200000) == "2d" and addon.FormatAgo(nil) == "?")

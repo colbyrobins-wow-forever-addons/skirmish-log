@@ -47,7 +47,7 @@ jobs:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          toc=ForeverHitList/ForeverHitList.toc
+          toc=SkirmishLog/SkirmishLog.toc
           toc_version="$(sed -n 's/^## Version: *//p' "$toc" | tr -d '\r')"
           if [ "$toc_version" != "$version" ]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match TOC version $toc_version"

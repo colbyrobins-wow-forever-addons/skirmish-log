@@ -1,9 +1,9 @@
 # BigWigsMods/packager settings. Use spaces, not tabs.
-package-as: ForeverHitList
+package-as: SkirmishLog
 
 # The addon lives in a subfolder, so lift it to the top of the ZIP.
 move-folders:
-  ForeverHitList/ForeverHitList: ForeverHitList
+  SkirmishLog/SkirmishLog: SkirmishLog
 
 # Written by the release workflow from release/changelog-<version>.md.
 manual-changelog:

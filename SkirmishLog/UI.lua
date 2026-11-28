@@ -313,7 +313,7 @@ function addon.RenderZoneMenu()
 end
 
 local function CreateZoneMenu(anchor)
-    menu = CreateFrame("Frame", "ForeverHitListZoneMenu", window,
+    menu = CreateFrame("Frame", "SkirmishLogZoneMenu", window,
         BackdropTemplateMixin and "BackdropTemplate" or nil)
     addon.zoneMenu = menu
     menu.rows, menu.offset = {}, 0
@@ -331,7 +331,7 @@ local function CreateZoneMenu(anchor)
         menu.offset = math.max(0, menu.offset - delta)
         addon.RenderZoneMenu()
     end)
-    if UISpecialFrames then table.insert(UISpecialFrames, "ForeverHitListZoneMenu") end
+    if UISpecialFrames then table.insert(UISpecialFrames, "SkirmishLogZoneMenu") end
     menu:Hide()
 end
 
@@ -377,7 +377,7 @@ end
 function addon.CreateWindow(savedDB)
     db = savedDB
     local saved = db.window
-    window = CreateFrame("Frame", "ForeverHitListFrame", UIParent,
+    window = CreateFrame("Frame", "SkirmishLogFrame", UIParent,
         BackdropTemplateMixin and "BackdropTemplate" or nil)
     addon.window = window
     window:SetSize(saved.width or 260, saved.height or 200)
@@ -418,7 +418,7 @@ function addon.CreateWindow(savedDB)
     label:SetPoint("LEFT", 6, 0)
     label:SetText("Skirmish Log")
 
-    local close = FlatButton(title, "x", 16, "Hide the window (/fhl to show)", function()
+    local close = FlatButton(title, "x", 16, "Hide the window (/skirmish to show)", function()
         addon.SetShown(false)
     end)
     close:SetPoint("RIGHT", -2, 0)

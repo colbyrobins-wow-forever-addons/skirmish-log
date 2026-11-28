@@ -107,7 +107,7 @@ function GameTooltip.GetUnit() return "name", tooltipUnit end
 GameTooltipTextLeft1 = {GetText = function() return tooltipLine end}
 
 for _, file in ipairs({"Store", "Tracker", "Format", "Units", "Report", "UI", "Detail", "Core"}) do
-    assert(loadfile("ForeverHitList/" .. file .. ".lua"))("ForeverHitList", addon)
+    assert(loadfile("SkirmishLog/" .. file .. ".lua"))("SkirmishLog", addon)
 end
 local events = frames[1]
 assert(events.events.ADDON_LOADED)
@@ -124,13 +124,13 @@ local function Find(pattern)
     return false
 end
 
-ForeverHitListDB = nil
+SkirmishLogDB = nil
 Fire("ADDON_LOADED", "Other")
 assert(addon.db == nil, "Other addons' load events are ignored")
-Fire("ADDON_LOADED", "ForeverHitList")
-local db = ForeverHitListDB
-assert(db and addon.db == db and SlashCmdList.FOREVERHITLIST and SLASH_FOREVERHITLIST1 == "/fhl"
-    and SLASH_FOREVERHITLIST3 == "/skirmish")
+Fire("ADDON_LOADED", "SkirmishLog")
+local db = SkirmishLogDB
+assert(db and addon.db == db and SlashCmdList.SKIRMISHLOG and SLASH_SKIRMISHLOG1 == "/skirmish"
+    and SLASH_SKIRMISHLOG2 == nil, "/skirmish is the only command")
 assert(events.events.UNIT_COMBAT and events.events.PLAYER_DEAD and events.events.NAME_PLATE_UNIT_ADDED)
 assert(addon.combatLog == false and not events.events.COMBAT_LOG_EVENT_UNFILTERED,
     "No combat log on this client; the unit-event path is used")
@@ -380,7 +380,7 @@ local detail = addon.detailWindow
 local listPane, mainPane = addon.detailPanes.list, addon.detailPanes.main
 assert(detail and detail.shown and detail.title.text:find("Stabby"))
 assert(detail.record.text:find("Record 1%-0") and detail.record.text:find("Westfall"))
-assert(UISpecialFrames[#UISpecialFrames] == "ForeverHitListDetail", "Escape closes the fight window")
+assert(UISpecialFrames[#UISpecialFrames] == "SkirmishLogDetail", "Escape closes the fight window")
 local firstFight = listPane.lines[1]
 assert(firstFight.spec.encounter == westFight and firstFight.selectedTexture.shown, "Newest fight opens first")
 -- The main pane lists attacks with damage per attack, as class-colored bars.
@@ -437,7 +437,7 @@ assert(not addon.zoneMenu.shown, "Clicking the zone name again closes the menu")
 zoneButton.scripts.OnClick(zoneButton)
 MenuRows()[1].scripts.OnClick(MenuRows()[1])
 assert(addon.ViewedZone() == "Westfall" and addon.view.zone == nil, "Back returns to the current zone")
-assert(UISpecialFrames[1] == "ForeverHitListZoneMenu", "Escape closes the zone menu")
+assert(UISpecialFrames[1] == "SkirmishLogZoneMenu", "Escape closes the zone menu")
 
 -- 8. Clear needs a second click; the first click alone keeps everything.
 local clear = addon.window.clear
@@ -511,7 +511,7 @@ meterSpells["4:7:Player-0"] = {combatSpells = {
     {spellID = 6603, totalAmount = 500, combatSpellDetails = {unitName = "Ogre"}},
     {spellID = 6603, totalAmount = 300, combatSpellDetails = {unitName = "Stabby"}}}}
 messages = {}
-SlashCmdList.FOREVERHITLIST("meter")
+SlashCmdList.SKIRMISHLOG("meter")
 assert(Find("newest fight session 4") and Find("fights waiting for its data: 1"))
 assert(Find("EnemyDamageTaken: 2 sources") and Find("Stabby  1300") and Find("Me  1300  %(you%)"))
 assert(Find("spell 0  1300  unit Me") and Find("spell 1752  700  unit Stabby"))
@@ -545,7 +545,7 @@ for _, line in ipairs(mainLines) do
 end
 addon.HideDetail()
 messages = {}
-SlashCmdList.FOREVERHITLIST("meter")
+SlashCmdList.SKIRMISHLOG("meter")
 assert(Find("fights waiting for its data: 0"))
 units = {}
 C_DamageMeter, Enum.DamageMeterType = nil, nil
@@ -614,25 +614,25 @@ addon.HideDetail()
 C_Map, UiMapPoint, C_SuperTrack, ChatFrame_OpenChat = nil, nil, nil, nil
 
 -- 9. Slash commands.
-SlashCmdList.FOREVERHITLIST("")
+SlashCmdList.SKIRMISHLOG("")
 assert(not addon.window.shown and db.window.hidden)
-SlashCmdList.FOREVERHITLIST("show")
+SlashCmdList.SKIRMISHLOG("show")
 assert(addon.window.shown and not db.window.hidden)
-SlashCmdList.FOREVERHITLIST("alerts off")
+SlashCmdList.SKIRMISHLOG("alerts off")
 assert(db.alerts == false)
-SlashCmdList.FOREVERHITLIST("lock")
+SlashCmdList.SKIRMISHLOG("lock")
 assert(db.window.locked and not addon.window.grip.shown)
 messages = {}
-SlashCmdList.FOREVERHITLIST("name")
+SlashCmdList.SKIRMISHLOG("name")
 assert(Find("Target a player"))
 units.target = Rogue()
 messages = {}
-SlashCmdList.FOREVERHITLIST("name")
+SlashCmdList.SKIRMISHLOG("name")
 assert(Find('UnitName: "Stabby"') and Find('tooltip data: "Stabby Brood"') and Find("nameplate: <none>"))
 assert(Find("surname found: Brood"))
 units = {}
 messages = {}
-SlashCmdList.FOREVERHITLIST("status")
+SlashCmdList.SKIRMISHLOG("status")
 assert(Find("combat log not available"))
 
 -- Saved data reloads cleanly.

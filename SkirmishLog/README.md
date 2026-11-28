@@ -11,7 +11,7 @@ shows up you get a warning.
   and how long ago you last fought.
 - **Both names**: Forever surnames are shown with the first name ("Hyperion
   Brood") wherever the client shows them on the unit's tooltip or nameplate.
-  A surname seen later is added to older records. `/fhl name` with a player
+  A surname seen later is added to older records. `/skirmish name` with a player
   targeted shows where their name can be read.
 - **Win, loss, or draw.** They die while you are alive: a win. You die: a loss.
   Combat ends with nobody dead: a draw.
@@ -49,14 +49,14 @@ shows up you get a warning.
 
 | Command | What it does |
 | --- | --- |
-| `/fhl`, `/skirmish`, or `/hitlist` | Show or hide the window |
-| `/fhl lock`, `/fhl unlock` | Lock the window's position and size |
-| `/fhl reset` | Put the window back in the middle at its default size |
-| `/fhl alerts on\|off` | Turn the rival warning on or off |
-| `/fhl sound on\|off` | Turn the warning sound on or off |
-| `/fhl status` | Show what this client lets the addon see |
-| `/fhl name` | Check where your target's full name (with surname) can be read |
-| `/fhl meter` | Show what the client's damage meter recorded for the last fight |
+| `/skirmish` | Show or hide the window |
+| `/skirmish lock`, `/skirmish unlock` | Lock the window's position and size |
+| `/skirmish reset` | Put the window back in the middle at its default size |
+| `/skirmish alerts on\|off` | Turn the rival warning on or off |
+| `/skirmish sound on\|off` | Turn the warning sound on or off |
+| `/skirmish status` | Show what this client lets the addon see |
+| `/skirmish name` | Check where your target's full name (with surname) can be read |
+| `/skirmish meter` | Show what the client's damage meter recorded for the last fight |
 
 ## How fights are detected
 
@@ -101,9 +101,9 @@ damage and spells between you and each enemy.
 
 ## Install
 
-Copy the `ForeverHitList` folder into
+Copy the `SkirmishLog` folder into
 `World of Warcraft/_forever_/Interface/AddOns/`. Records are saved in the
-`ForeverHitListDB` saved variable.
+`SkirmishLogDB` saved variable.
 
 ## Compatibility
 

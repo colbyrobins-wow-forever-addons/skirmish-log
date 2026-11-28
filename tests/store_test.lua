@@ -1,5 +1,5 @@
 local addon = {}
-assert(loadfile("ForeverHitList/Store.lua"))("ForeverHitList", addon)
+assert(loadfile("SkirmishLog/Store.lua"))("SkirmishLog", addon)
 
 local db = addon.NormalizeDB(nil)
 assert(type(db.zones) == "table" and db.alerts == true and db.alertSound == true)

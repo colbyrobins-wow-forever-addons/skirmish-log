@@ -2,9 +2,6 @@
 
 ## Unreleased
 
-- Named **Skirmish Log** (was Forever Hit List). `/skirmish` opens it;
-  `/fhl` and `/hitlist` still work. Saved records are unchanged.
-
 - First version: a meter-style window listing enemy players you fight in each
   zone, newest first, with level, class, wins-losses, and W/L ratio.
 - Records each fight as a win, loss, or draw, with length, damage taken and

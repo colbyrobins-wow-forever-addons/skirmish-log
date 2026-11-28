@@ -1,6 +1,6 @@
 # Development and release workflow
 
-Skirmish Log (folder and code name `ForeverHitList`) records fights with enemy players per zone. Features and fixes
+Skirmish Log (folder and code name `SkirmishLog`) records fights with enemy players per zone. Features and fixes
 are tested in game before a release version is established. The TOC stays at
 `0.1.0` (not yet released) throughout development.
 
@@ -15,7 +15,7 @@ are tested in game before a release version is established. The TOC stays at
    `git diff --check`.
 3. Commit focused changes after checks pass.
 4. Link into the client only when asked, following `../WOW-ADDON-PRACTICES.md`.
-   Target: `C:/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns/ForeverHitList`.
+   Target: `C:/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns/SkirmishLog`.
 5. Record each test session below: base commit, `git status --short`,
    checklist, and results.
 
@@ -25,6 +25,20 @@ Follow the release gate in `../WOW-ADDON-PRACTICES.md`. The `release/` upload
 kit does not exist yet; create it during the first release preparation.
 CurseForge upload needs `## X-Curse-Project-ID` in the TOC and the
 `CF_API_TOKEN` repository secret; neither is set up.
+
+## 2026-11-28: Full rename to SkirmishLog
+
+- User asked to rename the `ForeverHitList` folder and every other use of
+  the old name. Now: folder and TOC `SkirmishLog`, saved variable
+  `SkirmishLogDB`, frames `SkirmishLogFrame`, `SkirmishLogDetail`,
+  `SkirmishLogZoneMenu`, and `/skirmish` as the only command (user chose to
+  drop `/fhl` and `/hitlist`). Packaging, CI, checks, tests, and docs follow.
+  Dated entries below keep the old name as written at the time.
+- The local repository folder is still `wow-addons-ForeverHitList`; the
+  GitHub repository is `skirmish-log`.
+- In-game: the junction and saved data move to the new name once the client
+  is closed (see the next entry).
+- Local: checks pass.
 
 ## 2026-11-27: Pin any fight from the player row
 

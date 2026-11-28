@@ -35,14 +35,14 @@ a warning when someone who beat you shows up again.
 
 | Command | What it does |
 | --- | --- |
-| `/skirmish`, `/fhl`, or `/hitlist` | Show or hide the window |
-| `/fhl lock`, `/fhl unlock` | Lock the window's position and size |
-| `/fhl reset` | Put the window back in the middle at its default size |
-| `/fhl alerts on\|off` | Turn the rival warning on or off |
-| `/fhl sound on\|off` | Turn the warning sound on or off |
-| `/fhl status` | Show what this client lets the addon see |
-| `/fhl name` | Check where your target's surname can be read |
-| `/fhl meter` | Show what the client's damage meter recorded for the last fight |
+| `/skirmish` | Show or hide the window |
+| `/skirmish lock`, `/skirmish unlock` | Lock the window's position and size |
+| `/skirmish reset` | Put the window back in the middle at its default size |
+| `/skirmish alerts on\|off` | Turn the rival warning on or off |
+| `/skirmish sound on\|off` | Turn the warning sound on or off |
+| `/skirmish status` | Show what this client lets the addon see |
+| `/skirmish name` | Check where your target's surname can be read |
+| `/skirmish meter` | Show what the client's damage meter recorded for the last fight |
 
 ## How it works, and its limits
 
@@ -62,4 +62,4 @@ when one of you attacks the other; standing near each other is not a fight.
 ## Compatibility
 
 WoW Forever beta 1.60.1, interface 16001. No other addons are required.
-Records are saved in the `ForeverHitListDB` saved variable.
+Records are saved in the `SkirmishLogDB` saved variable.

@@ -1,8 +1,8 @@
 local addon = {}
 date = os.date
-assert(loadfile("ForeverHitList/Store.lua"))("ForeverHitList", addon)
-assert(loadfile("ForeverHitList/Format.lua"))("ForeverHitList", addon)
-assert(loadfile("ForeverHitList/Report.lua"))("ForeverHitList", addon)
+assert(loadfile("SkirmishLog/Store.lua"))("SkirmishLog", addon)
+assert(loadfile("SkirmishLog/Format.lua"))("SkirmishLog", addon)
+assert(loadfile("SkirmishLog/Report.lua"))("SkirmishLog", addon)
 
 local function Joined(lines)
     local parts = {}
