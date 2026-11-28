@@ -101,6 +101,25 @@ function addon.ReadEnemy(unit)
     }
 end
 
+-- A unit's health and primary power (mana, rage, energy...), as
+-- {health, healthMax, power, powerMax, powerType}. Restricted values are left
+-- out; nil when nothing is readable.
+function addon.ReadVitals(unit)
+    local function Number(fn, ...)
+        local value = Call(fn, ...)
+        if type(value) == "number" and value >= 0 then return math.floor(value) end
+    end
+    local _, token = Call(UnitPowerType, unit)
+    local vitals = {
+        health = Number(UnitHealth, unit), healthMax = Number(UnitHealthMax, unit),
+        power = Number(UnitPower, unit), powerMax = Number(UnitPowerMax, unit),
+        powerType = Text(token),
+    }
+    if vitals.healthMax == 0 then vitals.healthMax = nil end
+    if vitals.powerMax == 0 then vitals.power, vitals.powerMax = nil, nil end
+    if next(vitals) then return vitals end
+end
+
 function addon.UnitDead(unit)
     return IsTrue(Call(UnitIsDeadOrGhost, unit))
 end

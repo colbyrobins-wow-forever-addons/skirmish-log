@@ -153,6 +153,7 @@ local function Observe(unit, enemy, now, castAtMe)
     addon.seen[enemy.key] = now
     local active = tracker:Get(enemy.key)
     if active then
+        tracker:AddVitals(enemy.key, "them", addon.ReadVitals(unit))
         if addon.UnitDead(unit) then
             if not addon.UnitDead("player") then
                 Save({tracker:EnemyDied(enemy.key, now, addon.PlayerLevel())})
@@ -181,7 +182,11 @@ local function Observe(unit, enemy, now, castAtMe)
     })
     if engaged then
         local _, isNew = tracker:Engage(enemy, now, addon.currentZone, GetTime())
-        if isNew then meterFrom[enemy.key] = math.max(1, addon.LatestMeterSession()) end
+        if isNew then
+            meterFrom[enemy.key] = math.max(1, addon.LatestMeterSession())
+            tracker:AddVitals(enemy.key, "them", addon.ReadVitals(unit))
+            tracker:AddVitals(enemy.key, "me", addon.ReadVitals("player"))
+        end
         StartUpdates()
         Refresh()
     end
@@ -199,11 +204,13 @@ function addon.Scan()
         end
     end)
     monsterOnMe = monster
+    if tracker:Count() > 0 then tracker:AddMyVitals(addon.ReadVitals("player")) end
     for _, seen in ipairs(found) do Observe(seen.unit, seen.enemy, now) end
 end
 
 function addon.FinishCombat()
     if addon.InCombat("player") then return end
+    tracker:AddMyVitals(addon.ReadVitals("player"))
     Save(tracker:CombatEnded(time(), addon.UnitDead("player"), addon.PlayerLevel()))
 end
 
@@ -291,6 +298,7 @@ end
 
 function handlers.PLAYER_DEAD()
     finishIn = nil
+    tracker:AddMyVitals(addon.ReadVitals("player"))
     Save(tracker:PlayerDied(time(), addon.PlayerLevel()))
 end
 

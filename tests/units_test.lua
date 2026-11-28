@@ -60,4 +60,24 @@ assert(asked[1] == 4 and asked[#asked] == 9, "At most six sessions are read per 
 C_DamageMeter.GetCombatSessionFromID = function() error("blocked") end
 assert(select(2, addon.ReadMeterFight(9, 9, {name = "X"})) == "error")
 
+
+-- Health and power: restricted values are left out, never guessed.
+local vitalUnit = {}
+UnitHealth = function() return vitalUnit.health end
+UnitHealthMax = function() return vitalUnit.healthMax end
+UnitPower = function() return vitalUnit.power end
+UnitPowerMax = function() return vitalUnit.powerMax end
+UnitPowerType = function() return 0, vitalUnit.token end
+vitalUnit = {health = 340.4, healthMax = 1520, power = 200, powerMax = 3000, token = "MANA"}
+local vitals = addon.ReadVitals("target")
+assert(vitals.health == 340 and vitals.healthMax == 1520 and vitals.power == 200 and vitals.powerMax == 3000
+    and vitals.powerType == "MANA")
+vitalUnit = {health = secret, healthMax = 1520, power = secret, powerMax = 0, token = secret}
+vitals = addon.ReadVitals("target")
+assert(vitals.health == nil and vitals.healthMax == 1520 and vitals.power == nil and vitals.powerMax == nil
+    and vitals.powerType == nil, "Restricted health and a unit with no power")
+vitalUnit = {health = secret, healthMax = secret}
+assert(addon.ReadVitals("target") == nil, "Nothing readable")
+UnitHealth = function() error("blocked") end
+assert(addon.ReadVitals("target") == nil)
 print("units tests passed")

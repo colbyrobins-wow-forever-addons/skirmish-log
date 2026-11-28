@@ -49,7 +49,8 @@ function Tracker:Engage(enemy, now, zone, clock)
         encounter = {enemy = {}, started = now, zone = zone, clock = clock,
             damageTaken = 0, damageDone = 0, hitsTaken = 0, hitsDone = 0,
             biggestTaken = 0, biggestDone = 0, critsTaken = 0, critsDone = 0,
-            spells = {}, mySpells = {}, events = {}, eventsDropped = 0, castAt = {}, castElsewhere = {}}
+            spells = {}, mySpells = {}, events = {}, eventsDropped = 0, castAt = {}, castElsewhere = {},
+            vitals = {}}
         self.active[enemy.key] = encounter
     end
     addon.UpdateIdentity(encounter.enemy, enemy)
@@ -154,6 +155,40 @@ function Tracker:AddMyCastTarget(spellID, targetKey)
     end
 end
 
+-- Health and power for one side of a fight ("them" or "me"): the first
+-- reading is `start`, the newest `last`. A current value missing from the
+-- newest reading (restricted) stays unknown rather than showing an older
+-- one; maximums and the power type carry over, since they do not change.
+local CARRIED = {"healthMax", "powerMax", "powerType"}
+
+local function AddVitals(encounter, side, vitals)
+    if type(vitals) ~= "table" then return end
+    local saved = encounter.vitals[side]
+    if not saved then
+        saved = {start = {}}
+        encounter.vitals[side] = saved
+    end
+    local last = {}
+    for field, value in pairs(vitals) do
+        if saved.start[field] == nil then saved.start[field] = value end
+        last[field] = value
+    end
+    for _, field in ipairs(CARRIED) do
+        if last[field] == nil and saved.last then last[field] = saved.last[field] end
+    end
+    saved.last = last
+end
+
+function Tracker:AddVitals(key, side, vitals)
+    local encounter = self.active[key]
+    if encounter then AddVitals(encounter, side, vitals) end
+end
+
+-- Your own health and power, for every fight in progress.
+function Tracker:AddMyVitals(vitals)
+    for _, encounter in pairs(self.active) do AddVitals(encounter, "me", vitals) end
+end
+
 local FIELDS = {"hitsTaken", "hitsDone", "biggestTaken", "biggestDone", "critsTaken", "critsDone"}
 
 local function Result(encounter, outcome, now, myLevel)
@@ -168,6 +203,7 @@ local function Result(encounter, outcome, now, myLevel)
         mySpells = encounter.mySpells,
         castAt = encounter.castAt,
         castElsewhere = encounter.castElsewhere,
+        vitals = next(encounter.vitals) and encounter.vitals or nil,
         events = encounter.events,
         eventsDropped = encounter.eventsDropped > 0 and encounter.eventsDropped or nil,
         enemyLevel = encounter.enemy.level,

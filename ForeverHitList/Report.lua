@@ -277,12 +277,53 @@ local function SideLines(lines, label, side, owner)
     end
 end
 
--- Damage-meter view of one fight: damage dealt and taken, one bar per spell.
+-- "340 / 1520", with "?" for a value the client kept restricted.
+local function Amounts(current, maximum)
+    if current == nil and maximum == nil then return nil end
+    local function Shown(value) return type(value) == "number" and tostring(value) or "?" end
+    return Shown(current) .. " / " .. Shown(maximum)
+end
+
+-- "1520 / 1520  >  340 / 1520": at the start of the fight and at the end.
+function addon.VitalsChange(side, field, maxField)
+    local start = Amounts(side.start[field], side.start[maxField])
+    local last = Amounts(side.last[field], side.last[maxField])
+    if not (start or last) then return nil end
+    return (start or "?") .. "  >  " .. (last or "?")
+end
+
+local POWER_NAMES = {MANA = "Mana", RAGE = "Rage", ENERGY = "Energy", FOCUS = "Focus", RUNIC_POWER = "Runic power"}
+
+local function PowerName(side)
+    local token = side.last.powerType or side.start.powerType
+    return POWER_NAMES[token] or (token and (token:sub(1, 1) .. token:sub(2):lower():gsub("_", " "))) or "Power"
+end
+
+-- Health and mana (or other power) for each side, at the start and end.
+local function VitalsLines(lines, vitals)
+    if type(vitals) ~= "table" or not (vitals.them or vitals.me) then return end
+    Spacer(lines)
+    Add(lines, "Health and power", "start  >  end", "header")
+    for _, entry in ipairs({{"Them", vitals.them}, {"You", vitals.me}}) do
+        local who, side = entry[1], entry[2]
+        if side then
+            local health = addon.VitalsChange(side, "health", "healthMax")
+            local power = addon.VitalsChange(side, "power", "powerMax")
+            if health then Add(lines, who .. "  Health", health) end
+            if power then Add(lines, who .. "  " .. PowerName(side), power) end
+            if not (health or power) then Add(lines, who .. "  not readable", nil, "dim") end
+        end
+    end
+end
+
+-- Damage-meter view of one fight: damage dealt and taken, one bar per spell,
+-- then both sides' health and power.
 function addon.EncounterParseLines(encounter)
     local lines = {}
     local parse = addon.BuildParse(encounter)
     SideLines(lines, "Damage dealt", parse.done, "mine")
     Spacer(lines)
     SideLines(lines, "Damage taken", parse.taken, "theirs")
+    VitalsLines(lines, encounter.vitals)
     return lines
 end

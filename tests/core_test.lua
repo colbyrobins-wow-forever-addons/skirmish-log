@@ -94,6 +94,11 @@ UnitRace = function(token) local unit = units[token]; return unit and unit.race 
 UnitGUID = function(token) local unit = units[token]; return unit and unit.id end
 UnitIsDeadOrGhost = function(token) local unit = Lookup(token); return unit and unit.dead end
 UnitAffectingCombat = function(token) local unit = Lookup(token); return unit and unit.combat end
+UnitHealth = function(token) local unit = Lookup(token); return unit and unit.health end
+UnitHealthMax = function(token) local unit = Lookup(token); return unit and unit.healthMax end
+UnitPower = function(token) local unit = Lookup(token); return unit and unit.power end
+UnitPowerMax = function(token) local unit = Lookup(token); return unit and unit.powerMax end
+UnitPowerType = function(token) local unit = Lookup(token); return 0, unit and unit.powerType end
 UnitIsUnit = function(a, b) local left = Resolve(a); return left ~= nil and left == Resolve(b) end
 -- Forever surnames: tooltip data shows "Stabby Brood" while UnitName says "Stabby".
 C_TooltipInfo = {GetUnit = function(token)
@@ -567,14 +572,30 @@ zone = "Stranglethorn Vale"
 Fire("PLAYER_ENTERING_WORLD")
 playerState.combat, playerState.dead = true, false
 units.target = Rogue()
+-- Health and power are saved for both sides, at the start and the end.
+units.target.health, units.target.healthMax, units.target.power, units.target.powerMax = 1500, 1500, 100, 100
+units.target.powerType = "ENERGY"
+playerState.health, playerState.healthMax, playerState.power, playerState.powerMax = 1000, 1000, 3000, 3000
+playerState.powerType = "MANA"
 Fire("PLAYER_REGEN_DISABLED")
 Fire("UNIT_SPELLCAST_SUCCEEDED", "target", "cast-pin", 1752)
-Tick(5)
+Tick(2)
+units.target.health, units.target.power = secret, 40
+playerState.health, playerState.power = 300, 1200
+Tick(3)
+playerState.health, playerState.power = 0, 1100
 playerState.dead = true
 Fire("PLAYER_DEAD")
 local pinFight = db.zones["Stranglethorn Vale"].players.Stabby.encounters[1]
 assert(pinFight.outcome == "loss" and pinFight.where.map == 1431 and pinFight.where.x == 0.4523
     and pinFight.where.y == 0.6789, "A loss keeps where it happened")
+local pinVitals = pinFight.vitals
+assert(pinVitals.them.start.health == 1500 and pinVitals.them.last.health == nil and pinVitals.them.last.power == 40
+    and pinVitals.them.last.healthMax == 1500,
+    "A restricted end health stays unknown; the maximum carries over")
+assert(pinVitals.them.last.powerType == "ENERGY" and pinVitals.me.start.health == 1000 and pinVitals.me.last.health == 0
+    and pinVitals.me.last.power == 1100, "Your own health at death is saved")
+playerState.health, playerState.healthMax, playerState.power, playerState.powerMax = nil, nil, nil, nil
 playerState.dead, playerState.combat = false, false
 units = {}
 GameTooltip.lines = {}
