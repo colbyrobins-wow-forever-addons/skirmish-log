@@ -562,7 +562,17 @@ C_Map = {
 }
 UiMapPoint = {CreateFromCoordinates = function(map, x, y) return {map = map, x = x, y = y} end}
 C_SuperTrack = {SetSuperTrackedUserWaypoint = function(on) superTracked = on end}
-ChatFrame_OpenChat = function(text) chatText = text end
+-- The chat box: pins go to General chat, with Enter left to the player.
+local plainChat
+ChatFrame_OpenChat = function(text) plainChat = text end
+local editBox = {attributes = {}, headerUpdates = 0}
+function editBox:SetAttribute(key, value) self.attributes[key] = value end
+function editBox:UpdateHeader() self.headerUpdates = self.headerUpdates + 1 end
+function editBox:SetText(text) chatText = text end
+ChatEdit_ChooseBoxForSend = function() return editBox end
+ChatEdit_ActivateChat = function(box) box.active = true end
+local channels = {1, "General", false, 2, "Trade", false}
+GetChannelList = function() return unpack(channels) end
 zone = "Stranglethorn Vale"
 Fire("PLAYER_ENTERING_WORLD")
 playerState.combat, playerState.dead = true, false
@@ -584,7 +594,24 @@ messages = {}
 addon.rows[1].scripts.OnClick(addon.rows[1], "RightButton")
 assert(pinSet and pinSet.map == 1431 and pinSet.x == 0.4523 and superTracked == true, "Right-click sets the map pin")
 assert(chatText == "PINLINK:1431 Stabby Brood (31 Rogue) killed me here", chatText)
-assert(Find("Map pin set at 45%.2, 67%.9") and Find("Press Enter to share"))
+assert(editBox.active and editBox.attributes.chatType == "CHANNEL" and editBox.attributes.channelTarget == 1
+    and editBox.headerUpdates == 1 and plainChat == nil, "The chat box opens on General chat")
+assert(Find("Map pin set at 45%.2, 67%.9") and Find("Press Enter to post it in General chat"))
+-- General is found by name, whatever its number.
+channels = {1, "LookingForGroup", false, 4, "General - Stranglethorn Vale", false}
+editBox.attributes = {}
+addon.rows[1].scripts.OnClick(addon.rows[1], "RightButton")
+assert(editBox.attributes.channelTarget == 4)
+-- Not in General: the plain chat box opens instead, and the message says why.
+channels, messages, chatText = {2, "Trade", false}, {}, nil
+addon.rows[1].scripts.OnClick(addon.rows[1], "RightButton")
+assert(chatText == nil and plainChat and plainChat:find("killed me here") and Find("not in General chat"))
+-- In General, but the chat box cannot be switched: plain chat box, different message.
+channels, messages, plainChat = {1, "General", false}, {}, nil
+ChatEdit_ActivateChat = function() error("blocked") end
+addon.rows[1].scripts.OnClick(addon.rows[1], "RightButton")
+assert(plainChat and Find("Could not switch the chat box to General"))
+ChatEdit_ActivateChat = function(box) box.active = true end
 assert(not (addon.detailWindow and addon.detailWindow.shown and addon.detail.zone == "Stranglethorn Vale"),
     "Right-click does not open the fight window")
 -- Without the client's pin API the link is built by hand and still goes to chat.
@@ -612,6 +639,7 @@ addon.rows[1].scripts.OnClick(addon.rows[1], "RightButton")
 assert(chatText == nil and Find("No location was saved"))
 addon.HideDetail()
 C_Map, UiMapPoint, C_SuperTrack, ChatFrame_OpenChat = nil, nil, nil, nil
+ChatEdit_ChooseBoxForSend, ChatEdit_ActivateChat, GetChannelList = nil, nil, nil
 
 -- 9. Slash commands.
 SlashCmdList.SKIRMISHLOG("")

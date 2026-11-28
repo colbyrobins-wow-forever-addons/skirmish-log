@@ -26,6 +26,9 @@
         "ChatEdit_InsertLink",
         "ChatFrame_OpenChat",
         "UiMapPoint",
-        "ChatFrameUtil"
+        "ChatFrameUtil",
+        "ChatEdit_ChooseBoxForSend",
+        "ChatEdit_ActivateChat",
+        "ChatEdit_UpdateHeader"
     ]
 }

@@ -109,10 +109,14 @@ function addon.ShareFightLocation(player, encounter)
     end
     local where = encounter.where
     local link, pinned = addon.SetMapPin(where)
-    local inChat = addon.PutInChat(addon.PinShareText(link, player, encounter))
+    local inGeneral, why = addon.PutInGeneralChat(addon.PinShareText(link, player, encounter))
+    local hint = "  Press Enter to post it in General chat."
+    if not inGeneral then
+        hint = why == "not-joined" and "  You are not in General chat, so the chat box uses your last channel."
+            or "  Could not switch the chat box to General; it uses your last channel."
+    end
     addon.Message((pinned and "Map pin set" or "Map pin") .. " at " .. addon.FormatCoords(where.x, where.y)
-        .. " where you fought " .. addon.DisplayName(player) .. ": " .. link
-        .. (inChat and "  Press Enter to share it." or ""))
+        .. " where you fought " .. addon.DisplayName(player) .. ": " .. link .. hint)
     return true
 end
 

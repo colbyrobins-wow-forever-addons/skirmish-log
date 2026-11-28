@@ -27,3 +27,17 @@ Follow the release gate in `../WOW-ADDON-PRACTICES.md`. The upload kit is in
 `colbyrobins-wow-forever-addons/skirmish-log`.
 
 Entries for released versions are in `docs/development-history.md`.
+
+## 2026-11-28: Map pins open on General chat
+
+- User asked for the right-click pin share to go to General chat, and chose
+  to keep pressing Enter to send (no automatic posts).
+- Now `PutInGeneralChat` finds the General channel by name in
+  `GetChannelList` (any number), picks the chat box (`ChooseBoxForSend`),
+  activates it, sets `chatType` CHANNEL and `channelTarget`, updates the
+  header, and fills in the pin text. `ChatFrameUtil.*` is used where the
+  client has it, else the `ChatEdit_*` globals. Not in General, or the box
+  cannot be switched: the plain chat box opens as before, and the chat
+  message says which.
+- Local: checks pass. In game, pending: the box header reads General, and
+  Enter posts the pin link there.

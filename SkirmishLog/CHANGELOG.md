@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Sharing a map pin (right-click) now opens the chat box on General chat,
+  ready to post with Enter. If you are not in General, it opens on your
+  last channel as before.
+
 ## 0.1.0 - 2026-11-28
 
 - First version: a meter-style window listing enemy players you fight in each

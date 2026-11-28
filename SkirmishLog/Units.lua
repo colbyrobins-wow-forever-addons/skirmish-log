@@ -208,6 +208,48 @@ function addon.PutInChat(text)
     return type(open) == "function" and pcall(open, text) or false
 end
 
+-- The number of the General channel you are in (usually 1), or nil.
+-- GetChannelList returns id, name, disabled for each channel.
+function addon.GeneralChannel()
+    if type(GetChannelList) ~= "function" then return nil end
+    local ok, list = pcall(function() return {GetChannelList()} end)
+    if not ok then return nil end
+    for index = 1, #list - 1, 3 do
+        local id, name = list[index], list[index + 1]
+        if addon.Readable(id) and type(id) == "number" and addon.Readable(name) and type(name) == "string"
+            and name:match("^General") then
+            return id
+        end
+    end
+end
+
+-- Opens the chat box set to General chat with `text` in it, ready for you to
+-- press Enter. Nothing is sent. Returns true when the box is on General;
+-- otherwise falls back to the plain chat box (see PutInChat) and returns
+-- false and "not-joined" (no General channel) or "no-api" (could not set it).
+function addon.PutInGeneralChat(text)
+    local channel = addon.GeneralChannel()
+    local choose = (ChatFrameUtil and ChatFrameUtil.ChooseBoxForSend) or ChatEdit_ChooseBoxForSend
+    local activate = (ChatFrameUtil and ChatFrameUtil.ActivateChat) or ChatEdit_ActivateChat
+    if channel and type(choose) == "function" and type(activate) == "function" then
+        local ok = pcall(function()
+            local editBox = choose()
+            activate(editBox)
+            editBox:SetAttribute("chatType", "CHANNEL")
+            editBox:SetAttribute("channelTarget", channel)
+            if editBox.UpdateHeader then
+                editBox:UpdateHeader()
+            elseif ChatEdit_UpdateHeader then
+                ChatEdit_UpdateHeader(editBox)
+            end
+            editBox:SetText(text)
+        end)
+        if ok then return true end
+    end
+    addon.PutInChat(text)
+    return false, channel and "no-api" or "not-joined"
+end
+
 function addon.ClassColor(classFile)
     local colors = CUSTOM_CLASS_COLORS or RAID_CLASS_COLORS
     local color = classFile and colors and colors[classFile]

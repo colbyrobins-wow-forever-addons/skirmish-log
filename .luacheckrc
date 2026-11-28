@@ -12,4 +12,5 @@ read_globals = {
     "RAID_CLASS_COLORS", "CUSTOM_CLASS_COLORS", "CombatLogGetCurrentEventInfo", "UISpecialFrames",
     "C_TooltipInfo", "C_NamePlate", "TooltipDataProcessor", "Enum", "GameTooltipTextLeft1", "C_DamageMeter",
     "C_Map", "UiMapPoint", "C_SuperTrack", "ChatFrameUtil", "ChatEdit_InsertLink", "ChatFrame_OpenChat",
+    "GetChannelList", "ChatEdit_ChooseBoxForSend", "ChatEdit_ActivateChat", "ChatEdit_UpdateHeader",
 }

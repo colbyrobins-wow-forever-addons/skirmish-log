@@ -20,8 +20,8 @@ a warning when someone who beat you shows up again.
   hit.
 - **Share where you fought:** right-click a player to set a map pin where you
   last fought them. The pin shows on your map and minimap, and your chat box
-  opens with the pin's link and a note such as "killed me here". Press Enter
-  to share it, or Escape to keep it. Right-click a fight in the fight window
+  opens on General chat with the pin's link and a note such as "killed me
+  here". Press Enter to post it, or Escape to keep it. Right-click a fight in the fight window
   to pin that one.
 - **Rival warning:** when a player who has beaten you appears on a
   nameplate, your target, or under your mouse, a chat warning (with a
