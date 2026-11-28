@@ -36,9 +36,16 @@ CurseForge upload needs `## X-Curse-Project-ID` in the TOC and the
   Dated entries below keep the old name as written at the time.
 - The local repository folder is still `wow-addons-ForeverHitList`; the
   GitHub repository is `skirmish-log`.
-- In-game: the junction and saved data move to the new name once the client
-  is closed (see the next entry).
 - Local: checks pass.
+- In-game setup, with the client closed (user asked): removed the
+  `AddOns/ForeverHitList` junction (a link, so no folder backup needed) and
+  linked `AddOns/SkirmishLog` -> `<repository>/SkirmishLog`; all 11 files
+  match by SHA-256 through it. Saved data: `SavedVariables/SkirmishLog.lua`
+  is a copy of `ForeverHitList.lua` with `ForeverHitListDB` renamed to
+  `SkirmishLogDB` on line 2, the only change. `ForeverHitList.lua` is kept,
+  plus `ForeverHitList.lua.pre-skirmishlog-backup`.
+- In game, pending: the AddOns list shows Skirmish Log enabled, and the
+  earlier fights appear.
 
 ## 2026-11-27: Pin any fight from the player row
 
