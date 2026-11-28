@@ -18,6 +18,7 @@ description, logo, and other project fields are updated by hand.
 | Field | Value |
 | --- | --- |
 | Game | World of Warcraft |
+| CurseForge project ID | 1837681 (in the TOC as `## X-Curse-Project-ID`) |
 | Name | Skirmish Log |
 | Suggested slug | skirmish-log |
 | Summary | Records every enemy player you fight in each zone, with your win/loss record, a damage breakdown, shareable map pins, and rival warnings. |

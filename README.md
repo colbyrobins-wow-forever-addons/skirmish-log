@@ -9,4 +9,4 @@ installation. Install the `SkirmishLog` directory into `Interface/AddOns`.
 
 See [development workflow](DEVELOPMENT.md) for checks and release requirements,
 and [development history](docs/development-history.md) for past records.
-Version tag pushes publish through GitHub Actions once publishing is configured.
+Pushing a `v*` version tag publishes to CurseForge through GitHub Actions.

@@ -2,7 +2,7 @@
 
 Skirmish Log (folder and code name `SkirmishLog`) records fights with enemy players per zone. Features and fixes
 are tested in game before a release version is established. The TOC stays at
-`0.1.0` (not yet released) throughout development.
+the last released version (`0.1.0`, released 2026-11-28) throughout development.
 
 ## Development cycle
 
@@ -21,10 +21,24 @@ are tested in game before a release version is established. The TOC stays at
 
 ## Release gate
 
-Follow the release gate in `../WOW-ADDON-PRACTICES.md`. The `release/` upload
-kit does not exist yet; create it during the first release preparation.
-CurseForge upload needs `## X-Curse-Project-ID` in the TOC and the
-`CF_API_TOKEN` repository secret; neither is set up.
+Follow the release gate in `../WOW-ADDON-PRACTICES.md`. The upload kit is in
+`release/`. CurseForge project 1837681 is set in the TOC, and the
+`CF_API_TOKEN` repository secret is set on
+`colbyrobins-wow-forever-addons/skirmish-log`.
+
+## 2026-11-28: Release preparation 0.1.0
+
+- User asked to publish to CurseForge (project 1837681, token secret set).
+  Recorded as release authorization, not in-game confirmation: the map pins,
+  the SkirmishLog rename and migration, and the damage-meter items marked
+  pending above have not been confirmed in game.
+- Version 0.1.0 (the TOC's development version; first release). TOC notes
+  updated for map pins; `## X-Curse-Project-ID: 1837681` added. CHANGELOG
+  dated; `release/changelog-0.1.0.md`, `curseforge-description.md`,
+  `UPLOAD-GUIDE.md`, and `project-icon.png` prepared earlier today.
+- Runtime files match the in-game test link (same folder through the
+  junction); this commit changes only the TOC metadata and documentation.
+- Local: checks pass.
 
 ## 2026-11-28: Full rename to SkirmishLog
 
