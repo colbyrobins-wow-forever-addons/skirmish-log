@@ -24,10 +24,11 @@ shows up you get a warning.
   spell icon, amount, and share. Hover a bar for hits, crits, average, and biggest hit.
   Drag the title bar to move
   the window; `x` or Escape closes it.
-- **Share where you lost**: each fight saves where it happened (where you
-  died, for a loss). **Right-click a player** to set a map pin where they
-  last beat you: it shows on your map and minimap, and your chat box opens
-  with the pin's link and a note ("Stabby Brood (31 Rogue) killed me here").
+- **Share where you fought**: each fight saves where it happened (where you
+  died, for a loss). **Right-click a player** to set a map pin where you
+  last fought them, win, loss, or draw: it shows on your map and minimap,
+  and your chat box opens with the pin's link and a note ("Stabby Brood
+  (31 Rogue) killed me here", "- I won a fight here", or "- fought here").
   Pick a channel and press Enter to share it, or Escape to keep it to
   yourself. In the fight window, right-click any fight to pin that one.
   Fights saved before this feature, or where the client hides your position

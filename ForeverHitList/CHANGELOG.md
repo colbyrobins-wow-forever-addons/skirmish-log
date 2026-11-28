@@ -16,8 +16,8 @@
 - Shows players' first name and surname together where the client provides
   the surname.
 - Saves where each fight happened. Right-click a player to set a map pin
-  where they last beat you, with its link ready in the chat box to share;
-  right-click a fight in the fight window to pin that one.
+  where you last fought them (win, loss, or draw), with its link ready in
+  the chat box to share; right-click a fight in the fight window to pin that one.
 - Warns in chat, with a sound, when a player who has beaten you is near.
 - Keeps records per zone until you clear them with the **Clear** button.
   Click the zone name to view any zone with recorded fights.

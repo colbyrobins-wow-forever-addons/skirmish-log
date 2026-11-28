@@ -598,6 +598,14 @@ assert(pinLine.spec.encounter == pinFight and pinLine.spec.tooltip[1]:find("45%.
 chatText = nil
 pinLine.scripts.OnClick(pinLine, "RightButton")
 assert(chatText and chatText:find("killed me here") and pinLine.selectedTexture.shown)
+-- Wins and draws can be pinned from the player row too.
+pinFight.outcome, chatText = "draw", nil
+addon.rows[1].scripts.OnClick(addon.rows[1], "RightButton")
+assert(chatText and chatText:find("Stabby Brood %(31 Rogue%) %- fought here"), chatText)
+GameTooltip.lines = {}
+addon.rows[1].scripts.OnEnter(addon.rows[1])
+assert(table.concat(GameTooltip.lines, "\n"):find("where you last fought"))
+pinFight.outcome = "loss"
 -- A fight saved without a location says so instead of pinning.
 pinFight.where, chatText, messages = nil, nil, {}
 addon.rows[1].scripts.OnClick(addon.rows[1], "RightButton")

@@ -26,6 +26,15 @@ kit does not exist yet; create it during the first release preparation.
 CurseForge upload needs `## X-Curse-Project-ID` in the TOC and the
 `CF_API_TOKEN` repository secret; neither is set up.
 
+## 2026-11-27: Pin any fight from the player row
+
+- User asked to allow pinning regardless of win, loss, or draw. The player
+  row's right-click now pins the newest fight with that player that has a
+  location (`LatestLocated`, was `LatestLoss`); the fight list already
+  allowed any outcome. The chat note follows the outcome. The health and
+  mana recording added earlier today was reverted at the user's request.
+- Local: checks pass.
+
 ## 2026-11-27: Share a map pin where you lost
 
 - User asked to right-click after a loss and quickly create a shareable map

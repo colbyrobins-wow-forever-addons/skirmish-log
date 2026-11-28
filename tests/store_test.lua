@@ -75,15 +75,18 @@ addon.ClearAll(db)
 assert(next(db.zones) == nil)
 
 
--- Locations and the newest loss to pin.
+-- Locations and the newest fight to pin, whatever its outcome.
 assert(addon.ValidLocation({map = 1431, x = 0.5, y = 0.25}))
 assert(not addon.ValidLocation({map = 1431, x = 1.5, y = 0.25}) and not addon.ValidLocation({x = 0.5, y = 0.5}))
 assert(not addon.ValidLocation(nil))
 local here = {map = 1431, x = 0.5, y = 0.25}
-local fights = {encounters = {{outcome = "win", where = here}, {outcome = "loss"},
-    {outcome = "loss", where = here}, {outcome = "loss", where = here}}}
-local located, newest = addon.LatestLoss(fights)
-assert(located == fights.encounters[3] and newest == fights.encounters[2],
-    "The newest loss with a location is pinned; a win is skipped")
-assert(addon.LatestLoss({encounters = {{outcome = "win", where = here}}}) == nil)
+local fights = {encounters = {{outcome = "loss"}, {outcome = "win", where = here}, {outcome = "loss", where = here}}}
+local located, newest = addon.LatestLocated(fights)
+assert(located == fights.encounters[2] and newest == fights.encounters[1],
+    "The newest fight with a location is pinned, a win as well as a loss")
+local draw = {encounters = {{outcome = "draw", where = here}}}
+assert(addon.LatestLocated(draw) == draw.encounters[1], "A draw can be pinned")
+local unlocated, only = addon.LatestLocated({encounters = {{outcome = "win"}}})
+assert(unlocated == nil and only ~= nil)
+assert(addon.LatestLocated({encounters = {}}) == nil)
 print("store tests passed")

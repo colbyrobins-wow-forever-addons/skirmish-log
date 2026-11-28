@@ -205,14 +205,12 @@ function addon.ValidLocation(where)
         and where.x >= 0 and where.x <= 1 and where.y >= 0 and where.y <= 1
 end
 
--- The player's newest loss, and the newest loss that has a saved location.
-function addon.LatestLoss(player)
-    local newest
-    for _, encounter in ipairs(player.encounters or {}) do
-        if encounter.outcome == "loss" then
-            newest = newest or encounter
-            if addon.ValidLocation(encounter.where) then return encounter, newest end
-        end
+-- The newest fight with a player that has a saved location (any outcome),
+-- and their newest fight.
+function addon.LatestLocated(player)
+    local encounters = player.encounters or {}
+    for _, encounter in ipairs(encounters) do
+        if addon.ValidLocation(encounter.where) then return encounter, encounters[1] end
     end
-    return nil, newest
+    return nil, encounters[1]
 end

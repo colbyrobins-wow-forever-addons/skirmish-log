@@ -94,8 +94,8 @@ local function ShowPlayerTooltip(row)
     end
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine("Click to open every fight and its damage breakdown.", 0.4, 0.8, 1)
-    if addon.LatestLoss(player) then
-        GameTooltip:AddLine("Right-click to share a map pin of where they last beat you.", 0.4, 0.8, 1)
+    if addon.LatestLocated(player) then
+        GameTooltip:AddLine("Right-click to share a map pin of where you last fought.", 0.4, 0.8, 1)
     end
     GameTooltip:Show()
 end
@@ -116,14 +116,10 @@ function addon.ShareFightLocation(player, encounter)
     return true
 end
 
--- Right-click a player: pin where they last beat you.
-local function ShareLastLoss(entry)
+-- Right-click a player: pin where you last fought them (win, loss, or draw).
+local function ShareLastFight(entry)
     local player = entry.player
-    local located, newest = addon.LatestLoss(player)
-    if not newest then
-        addon.Message(addon.DisplayName(player) .. " has not beaten you here; nothing to pin.")
-        return
-    end
+    local located, newest = addon.LatestLocated(player)
     addon.ShareFightLocation(player, located or newest)
 end
 
@@ -156,7 +152,7 @@ local function CreateRow(index)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row:SetScript("OnClick", function(self, button)
         if self.entry and button == "RightButton" then
-            ShareLastLoss(self.entry)
+            ShareLastFight(self.entry)
         elseif self.entry and addon.ShowPlayerDetail then
             addon.ShowPlayerDetail(addon.ViewedZone(), self.entry.key)
         end
