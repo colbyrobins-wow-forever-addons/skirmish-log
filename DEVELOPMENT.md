@@ -26,23 +26,6 @@ kit does not exist yet; create it during the first release preparation.
 CurseForge upload needs `## X-Curse-Project-ID` in the TOC and the
 `CF_API_TOKEN` repository secret; neither is set up.
 
-## 2026-11-27: Health and mana for both sides
-
-- User asked to record players' health and mana count. Saved for the enemy
-  and for you, since either reading of the request is useful.
-- Now `encounter.vitals = {them, me}`, each `{start, last}` with `health`,
-  `healthMax`, `power`, `powerMax`, `powerType` (`UnitHealth`,
-  `UnitHealthMax`, `UnitPower`, `UnitPowerMax`, `UnitPowerType`; primary
-  power, so a rogue saves energy). Read when the fight starts, on every scan
-  and sighting of the enemy during it, and for you just before `PLAYER_DEAD`
-  or combat-end saves it. A restricted current value is left unknown in
-  `last` (shown `?`) instead of keeping an older reading; maximums and the
-  power type carry over. Fight window: a "Health and power" section under
-  the damage bars, "start > end" per side. Older fights show nothing.
-- Local: checks pass. In game, pending: whether enemy `UnitHealth` and
-  `UnitPower` are readable on Forever during or after combat (if restricted
-  in combat, "them" may show only start values from before the first hit).
-
 ## 2026-11-27: Share a map pin where you lost
 
 - User asked to right-click after a loss and quickly create a shareable map

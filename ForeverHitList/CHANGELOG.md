@@ -15,8 +15,6 @@
   and taken), read from the client's own damage meter after the fight.
 - Shows players' first name and surname together where the client provides
   the surname.
-- Saves both sides' health and mana (or other power) at the start and end
-  of each fight, shown in the fight window.
 - Saves where each fight happened. Right-click a player to set a map pin
   where they last beat you, with its link ready in the chat box to share;
   right-click a fight in the fight window to pin that one.

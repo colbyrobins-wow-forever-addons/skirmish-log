@@ -22,10 +22,6 @@ shows up you get a warning.
   The main pane shows only that fight's damage, like a damage meter: damage
   dealt and taken with DPS, and one class-colored bar per attack with its
   spell icon, amount, and share. Hover a bar for hits, crits, average, and biggest hit.
-  Under the bars, **Health and power** shows their health and mana (or
-  rage, energy...) and yours at the start and end of the fight, such as
-  `1520 / 1520  >  340 / 1520`. A `?` is a value the client kept
-  restricted at that moment.
   Drag the title bar to move
   the window; `x` or Escape closes it.
 - **Share where you lost**: each fight saves where it happened (where you

@@ -180,23 +180,4 @@ assert(emptyFight.damageDone == 0 and addon.BuildParse(emptyFight).done.total ==
 local meteredLines = addon.EncounterParseLines(metered)
 assert(meteredLines[2].kind == "bar" and meteredLines[2].tooltip[1]:find("client's damage meter"))
 
-
--- Health and power show under the damage, start and end for each side.
-local vitalFight = {outcome = "loss", duration = 10, events = {}, damageDone = 0, damageTaken = 0,
-    vitals = {
-        them = {start = {health = 1520, healthMax = 1520, power = 3000, powerMax = 3000, powerType = "MANA"},
-            last = {health = 340, healthMax = 1520, power = 200, powerMax = 3000, powerType = "MANA"}},
-        me = {start = {healthMax = 1000, powerType = "RAGE", power = 10, powerMax = 100},
-            last = {health = 0, healthMax = 1000, powerType = "RAGE", power = 0, powerMax = 100}},
-    }}
-local vitalText = Joined(addon.EncounterParseLines(vitalFight))
-assert(vitalText:find("Health and power | start  >  end", 1, true))
-assert(vitalText:find("Them  Health | 1520 / 1520  >  340 / 1520", 1, true))
-assert(vitalText:find("Them  Mana | 3000 / 3000  >  200 / 3000", 1, true))
-assert(vitalText:find("You  Health | ? / 1000  >  0 / 1000", 1, true), "Restricted values show as ?")
-assert(vitalText:find("You  Rage | 10 / 100  >  0 / 100", 1, true))
-vitalFight.vitals = {them = {start = {powerType = "MANA"}, last = {powerType = "MANA"}}}
-assert(Joined(addon.EncounterParseLines(vitalFight)):find("Them  not readable", 1, true))
-vitalFight.vitals = nil
-assert(not Joined(addon.EncounterParseLines(vitalFight)):find("Health and power"), "Older fights show nothing")
 print("report tests passed")

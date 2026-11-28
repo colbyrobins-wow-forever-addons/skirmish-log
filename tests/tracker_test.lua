@@ -117,25 +117,4 @@ assert(castA.castAt[116] == 2 and castA.castElsewhere[133] == 1 and castTracker:
 local castResult = castTracker:Finish("A", "win", 5, 30)
 assert(castResult.encounter.castAt[116] == 2, "Saved with the fight")
 
-
--- Health and power: the first reading is the start, the newest the end;
--- a reading missing a value keeps the earlier one.
-local vitalTracker = addon.Tracker.New()
-vitalTracker:Engage({key = "A", name = "A"}, 1, "Zone", 1)
-vitalTracker:AddVitals("A", "them", {health = 1500, healthMax = 1500, power = 3000, powerMax = 3000})
-vitalTracker:AddVitals("A", "them", nil)
-vitalTracker:AddVitals("A", "them", {healthMax = 1500})
-assert(vitalTracker:Get("A").vitals.them.last.health == nil and vitalTracker:Get("A").vitals.them.last.powerMax == 3000,
-    "A restricted current value is unknown, not the older reading; maximums carry over")
-vitalTracker:AddVitals("A", "them", {health = 340, healthMax = 1500, power = 200, powerMax = 3000})
-vitalTracker:AddMyVitals({health = 900, healthMax = 1000})
-vitalTracker:AddMyVitals({health = 0, healthMax = 1000})
-vitalTracker:AddVitals("missing", "them", {health = 1})
-local vitalResult = vitalTracker:Finish("A", "loss", 5, 30)
-local saved = vitalResult.encounter.vitals
-assert(saved.them.start.health == 1500 and saved.them.last.health == 340 and saved.them.last.power == 200)
-assert(saved.me.start.health == 900 and saved.me.last.health == 0)
-local plainTracker = addon.Tracker.New()
-plainTracker:Engage({key = "B", name = "B"}, 1, "Zone", 1)
-assert(plainTracker:Finish("B", "draw", 2, 30).encounter.vitals == nil, "No readings, nothing saved")
 print("tracker tests passed")
