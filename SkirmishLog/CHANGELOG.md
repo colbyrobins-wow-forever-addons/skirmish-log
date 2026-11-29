@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The map pin note shared with a right-click is now a warning for others
+  nearby: "Alliance ganking here" (or "Horde ganking here" if you are
+  Alliance).
+
 ## 0.1.1 - 2026-11-28
 
 - Sharing a map pin (right-click) now opens the chat box on General chat,

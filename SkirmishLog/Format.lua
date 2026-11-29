@@ -101,11 +101,10 @@ function addon.MapPinLink(where)
 end
 
 -- What goes in the chat box with the pin, ready to send or edit.
-function addon.PinShareText(link, player, encounter)
-    local who = addon.DisplayName and addon.DisplayName(player) or player.name
-    local what = encounter.outcome == "loss" and " killed me here" or
-        (encounter.outcome == "win" and " - I won a fight here" or " - fought here")
-    local level = type(player.level) == "number" and player.level > 0 and (" (" .. player.level
-        .. (player.class and " " .. player.class or "") .. ")") or ""
-    return link .. " " .. who .. level .. what
+-- The chat note shared with a map pin, warning others about the enemy
+-- faction. `myFaction` is your own ("Horde" or "Alliance").
+local ENEMY_FACTION = {Horde = "Alliance", Alliance = "Horde"}
+
+function addon.PinShareText(link, myFaction)
+    return link .. " " .. (ENEMY_FACTION[myFaction] or "Enemies") .. " ganking here"
 end

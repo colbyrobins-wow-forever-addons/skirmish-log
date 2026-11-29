@@ -177,6 +177,12 @@ function addon.PlayerLocation()
     return where
 end
 
+-- Your faction ("Horde" or "Alliance"), or nil where the client won't say.
+function addon.PlayerFaction()
+    local faction = Call(UnitFactionGroup, "player")
+    return type(faction) == "string" and addon.Readable(faction) and faction or nil
+end
+
 -- Sets the client's map pin (shown on the map, minimap, and screen) and
 -- returns its chat link. Builds the link itself where the client cannot.
 function addon.SetMapPin(where)

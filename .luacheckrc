@@ -13,4 +13,5 @@ read_globals = {
     "C_TooltipInfo", "C_NamePlate", "TooltipDataProcessor", "Enum", "GameTooltipTextLeft1", "C_DamageMeter",
     "C_Map", "UiMapPoint", "C_SuperTrack", "ChatFrameUtil", "ChatEdit_InsertLink", "ChatFrame_OpenChat",
     "GetChannelList", "ChatEdit_ChooseBoxForSend", "ChatEdit_ActivateChat", "ChatEdit_UpdateHeader",
+    "UnitFactionGroup",
 }

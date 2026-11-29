@@ -90,6 +90,7 @@ UnitCanAttack = function(_, token) local unit = units[token]; return unit and un
 UnitName = function(token) local unit = Lookup(token); if unit then return unit.name, unit.realm end end
 UnitClass = function(token) local unit = units[token]; if unit then return unit.class, unit.classFile end end
 UnitLevel = function(token) local unit = Lookup(token); return unit and unit.level end
+UnitFactionGroup = function(token) if token == "player" then return "Horde" end end
 UnitRace = function(token) local unit = units[token]; return unit and unit.race end
 UnitGUID = function(token) local unit = units[token]; return unit and unit.id end
 UnitIsDeadOrGhost = function(token) local unit = Lookup(token); return unit and unit.dead end
@@ -593,7 +594,7 @@ assert(table.concat(GameTooltip.lines, "\n"):find("Right%-click to share a map p
 messages = {}
 addon.rows[1].scripts.OnClick(addon.rows[1], "RightButton")
 assert(pinSet and pinSet.map == 1431 and pinSet.x == 0.4523 and superTracked == true, "Right-click sets the map pin")
-assert(chatText == "PINLINK:1431 Stabby Brood (31 Rogue) killed me here", chatText)
+assert(chatText == "PINLINK:1431 Alliance ganking here", chatText)
 assert(editBox.active and editBox.attributes.chatType == "CHANNEL" and editBox.attributes.channelTarget == 1
     and editBox.headerUpdates == 1 and plainChat == nil, "The chat box opens on General chat")
 assert(Find("Map pin set at 45%.2, 67%.9") and Find("Press Enter to post it in General chat"))
@@ -605,7 +606,7 @@ assert(editBox.attributes.channelTarget == 4)
 -- Not in General: the plain chat box opens instead, and the message says why.
 channels, messages, chatText = {2, "Trade", false}, {}, nil
 addon.rows[1].scripts.OnClick(addon.rows[1], "RightButton")
-assert(chatText == nil and plainChat and plainChat:find("killed me here") and Find("not in General chat"))
+assert(chatText == nil and plainChat and plainChat:find("Alliance ganking here") and Find("not in General chat"))
 -- In General, but the chat box cannot be switched: plain chat box, different message.
 channels, messages, plainChat = {1, "General", false}, {}, nil
 ChatEdit_ActivateChat = function() error("blocked") end
@@ -624,11 +625,11 @@ local pinLine = addon.detailPanes.list.lines[1]
 assert(pinLine.spec.encounter == pinFight and pinLine.spec.tooltip[1]:find("45%.2, 67%.9"))
 chatText = nil
 pinLine.scripts.OnClick(pinLine, "RightButton")
-assert(chatText and chatText:find("killed me here") and pinLine.selectedTexture.shown)
+assert(chatText and chatText:find("Alliance ganking here") and pinLine.selectedTexture.shown)
 -- Wins and draws can be pinned from the player row too.
 pinFight.outcome, chatText = "draw", nil
 addon.rows[1].scripts.OnClick(addon.rows[1], "RightButton")
-assert(chatText and chatText:find("Stabby Brood %(31 Rogue%) %- fought here"), chatText)
+assert(chatText and chatText:find("Alliance ganking here", 1, true), chatText)
 GameTooltip.lines = {}
 addon.rows[1].scripts.OnEnter(addon.rows[1])
 assert(table.concat(GameTooltip.lines, "\n"):find("where you last fought"))

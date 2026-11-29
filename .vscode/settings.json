@@ -29,6 +29,7 @@
         "ChatFrameUtil",
         "ChatEdit_ChooseBoxForSend",
         "ChatEdit_ActivateChat",
-        "ChatEdit_UpdateHeader"
+        "ChatEdit_UpdateHeader",
+        "UnitFactionGroup"
     ]
 }

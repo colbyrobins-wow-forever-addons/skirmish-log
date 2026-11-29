@@ -27,9 +27,9 @@ shows up you get a warning.
 - **Share where you fought**: each fight saves where it happened (where you
   died, for a loss). **Right-click a player** to set a map pin where you
   last fought them, win, loss, or draw: it shows on your map and minimap,
-  and your chat box opens on **General chat** with the pin's link and a note
-  ("Stabby Brood (31 Rogue) killed me here", "- I won a fight here", or
-  "- fought here"). Press Enter to post it, or Escape to keep it to
+  and your chat box opens on **General chat** with the pin's link and a warning
+  for others nearby ("Alliance ganking here", or "Horde ..." if
+  you are Alliance). Press Enter to post it, or Escape to keep it to
   yourself. If you are not in General, the chat box opens on your last
   channel instead. In the fight window, right-click any fight to pin that one.
   Fights saved before this feature, or where the client hides your position
