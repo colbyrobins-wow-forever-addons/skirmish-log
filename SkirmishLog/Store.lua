@@ -12,6 +12,8 @@ function addon.NormalizeDB(db)
     if type(db) ~= "table" then db = {} end
     if type(db.zones) ~= "table" then db.zones = {} end
     if type(db.window) ~= "table" then db.window = {} end
+    if type(db.minimap) ~= "table" then db.minimap = {} end
+    if type(db.minimap.angle) ~= "number" then db.minimap.angle = 200 end
     if db.alerts == nil then db.alerts = true end
     if db.alertSound == nil then db.alertSound = true end
     for zone, record in pairs(db.zones) do
@@ -67,7 +69,7 @@ end
 -- Copies readable identity fields onto a saved player, keeping older values
 -- when the new sighting lacks them (for example, a hidden "??" level).
 function addon.UpdateIdentity(player, enemy)
-    for _, field in ipairs({"name", "surname", "realm", "class", "classFile", "race", "guid"}) do
+    for _, field in ipairs({"name", "surname", "realm", "class", "classFile", "race", "faction", "guid"}) do
         if type(enemy[field]) == "string" and enemy[field] ~= "" then
             player[field] = enemy[field]
         end

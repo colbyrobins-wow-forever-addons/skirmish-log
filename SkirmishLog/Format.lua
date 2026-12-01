@@ -100,11 +100,18 @@ function addon.MapPinLink(where)
         where.map, math.floor(where.x * 10000 + 0.5), math.floor(where.y * 10000 + 0.5))
 end
 
--- What goes in the chat box with the pin, ready to send or edit.
--- The chat note shared with a map pin, warning others about the enemy
--- faction. `myFaction` is your own ("Horde" or "Alliance").
-local ENEMY_FACTION = {Horde = "Alliance", Alliance = "Horde"}
+-- What goes in the chat box with the pin, ready to send or edit:
+-- "<pin> Horde Stabby Rogue (31)." Faction, class, and level are left out
+-- when unknown. The faction is the player's own, saved when seen, or else the
+-- opposite of yours (`myFaction`), the only side you can fight in the world.
+local FACTION_LABEL = {Horde = "Horde", Alliance = "Ally"}
+local OTHER_FACTION = {Horde = "Alliance", Alliance = "Horde"}
 
-function addon.PinShareText(link, myFaction)
-    return link .. " " .. (ENEMY_FACTION[myFaction] or "Enemies") .. " ganking here"
+function addon.PinShareText(link, player, myFaction)
+    local who = addon.DisplayName and addon.DisplayName(player) or player.name
+    local faction = FACTION_LABEL[player.faction] or FACTION_LABEL[OTHER_FACTION[myFaction]]
+    if faction then who = faction .. " " .. who end
+    local class = player.class and (" " .. player.class) or ""
+    local level = type(player.level) == "number" and player.level > 0 and (" (" .. player.level .. ")") or ""
+    return link .. " " .. who .. class .. level .. "."
 end

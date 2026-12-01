@@ -21,6 +21,13 @@ function Widget:SetShown(shown) self.shown = shown and true or false end
 function Widget:IsShown() return self.shown end
 function Widget:SetText(text) self.text = text end
 function Widget:SetTexture(texture) self.texture = texture end
+function Widget:SetAtlas(atlas) self.atlas = atlas end
+function Widget:SetValue(value) self.barValue = value end
+function Widget:SetMinMaxValues(low, high) self.barMin, self.barMax = low, high end
+function Widget:GetStatusBarTexture() self.fill = self.fill or NewWidget(); return self.fill end
+function Widget:GetFrameLevel() return 1 end
+function Widget:GetCenter() return 0, 0 end
+function Widget:GetEffectiveScale() return 1 end
 function Widget:GetText() return self.text end
 function Widget:SetSize(width, height) self.width, self.height = width, height end
 function Widget:SetWidth(width) self.width = width end
@@ -42,11 +49,35 @@ CreateFrame = function()
     return widget
 end
 UIParent = NewWidget()
+Minimap = NewWidget()
+local cursorX, cursorY = 0, 0
+GetCursorPosition = function() return cursorX, cursorY end
 GameTooltip = NewWidget()
 DEFAULT_CHAT_FRAME = {AddMessage = function(_, text) messages[#messages + 1] = text end}
 SlashCmdList = {}
 UISpecialFrames = {}
 SOUNDKIT = {RAID_WARNING = 1}
+C_Texture = {GetAtlasInfo = function() end}
+-- The game's dropdown menu: keeps the last menu's owner and items.
+local menuOwner, menuItems
+MenuUtil = {CreateContextMenu = function(owner, build)
+    menuOwner, menuItems = owner, {}
+    local root = {SetScrollMode = function() end}
+    local function Add(kind)
+        return function(_, text, isSelected, setSelected)
+            if kind == "button" then isSelected, setSelected = nil, isSelected end
+            menuItems[#menuItems + 1] = {kind = kind, text = text or "", isSelected = isSelected, setSelected = setSelected}
+        end
+    end
+    root.CreateTitle, root.CreateRadio, root.CreateCheckbox, root.CreateButton, root.CreateDivider =
+        Add("title"), Add("radio"), Add("checkbox"), Add("button"), Add("divider")
+    build(owner, root)
+end}
+local function MenuItem(pattern)
+    for _, item in ipairs(menuItems) do
+        if item.text:find(pattern, 1, true) then return item end
+    end
+end
 PlaySound = function() sounds = sounds + 1 end
 RAID_CLASS_COLORS = {ROGUE = {r = 1, g = 0.96, b = 0.41}}
 UNKNOWNOBJECT = "Unknown"
@@ -90,7 +121,10 @@ UnitCanAttack = function(_, token) local unit = units[token]; return unit and un
 UnitName = function(token) local unit = Lookup(token); if unit then return unit.name, unit.realm end end
 UnitClass = function(token) local unit = units[token]; if unit then return unit.class, unit.classFile end end
 UnitLevel = function(token) local unit = Lookup(token); return unit and unit.level end
-UnitFactionGroup = function(token) if token == "player" then return "Horde" end end
+UnitFactionGroup = function(token)
+    if token == "player" then return "Alliance" end
+    local unit = units[token]; return unit and unit.faction
+end
 UnitRace = function(token) local unit = units[token]; return unit and unit.race end
 UnitGUID = function(token) local unit = units[token]; return unit and unit.id end
 UnitIsDeadOrGhost = function(token) local unit = Lookup(token); return unit and unit.dead end
@@ -107,7 +141,7 @@ Enum = {TooltipDataType = {Unit = 2}}
 function GameTooltip.GetUnit() return "name", tooltipUnit end
 GameTooltipTextLeft1 = {GetText = function() return tooltipLine end}
 
-for _, file in ipairs({"Store", "Tracker", "Format", "Units", "Report", "UI", "Detail", "Core"}) do
+for _, file in ipairs({"Store", "Tracker", "Format", "Units", "Report", "Skin", "UI", "Detail", "MinimapButton", "Core"}) do
     assert(loadfile("SkirmishLog/" .. file .. ".lua"))("SkirmishLog", addon)
 end
 local events = frames[1]
@@ -140,7 +174,7 @@ assert(addon.currentZone == "Duskwood")
 
 local function Rogue()
     return {id = "Player-1", name = "Stabby", display = "Stabby Brood", class = "Rogue", classFile = "ROGUE", race = "Undead",
-        level = 31, hostile = true, combat = true, target = "player"}
+        faction = "Horde", level = 31, hostile = true, combat = true, target = "player"}
 end
 
 -- 0. Regression: questing next to an enemy player, each fighting monsters, is
@@ -187,7 +221,8 @@ playerState.dead = true
 Fire("PLAYER_DEAD")
 local stabby = db.zones.Duskwood.players.Stabby
 assert(stabby and stabby.losses == 1 and stabby.wins == 0, "Dying records a loss")
-assert(stabby.class == "Rogue" and stabby.classFile == "ROGUE" and stabby.level == 31 and stabby.race == "Undead")
+assert(stabby.class == "Rogue" and stabby.classFile == "ROGUE" and stabby.level == 31 and stabby.race == "Undead"
+    and stabby.faction == "Horde")
 local fight = stabby.encounters[1]
 assert(fight.outcome == "loss" and fight.damageTaken == 120 and fight.damageDone == 80)
 assert(fight.spells["Sinister Strike"] == 1, "A cast seen on two unit tokens counts once")
@@ -336,7 +371,7 @@ assert(addon.rows[1].shown and addon.rows[1].left.text:find("Stabby"))
 assert(addon.rows[1].right.text:find("1%-0"), "Row shows this zone's record")
 assert(addon.rows[2].left.text:find("%?%?  Frosty"), "Hidden level shows as ??")
 assert(not addon.rows[3].shown)
-assert(addon.window.totals.text:find("2 players"))
+assert(addon.window.totalsText:find("2 players"))
 assert(addon.rows[1].left.text:find("Stabby Brood", 1, true), "Both names show in the list")
 assert(db.zones.Westfall.players.Stabby.surname == "Brood")
 assert(db.zones.Duskwood.players.Stabby.surname == "Brood")
@@ -388,7 +423,7 @@ assert(firstFight.spec.encounter == westFight and firstFight.selectedTexture.sho
 local parseText = PaneText(mainPane)
 assert(parseText:find("Damage dealt | 250  %(") and parseText:find("Auto attack / other | 250  100.0%%"))
 local barLine = PaneLine(mainPane, function(spec) return spec.kind == "bar" end)
-assert(barLine and barLine.bar.shown and barLine.bar.width > 350)
+assert(barLine and barLine.bar.shown and barLine.bar.barValue > 0.9 and barLine.icon.shown)
 GameTooltip.lines = {}
 barLine.scripts.OnEnter(barLine)
 assert(table.concat(GameTooltip.lines, "\n"):find("1 hits, 1 crits"))
@@ -410,47 +445,34 @@ addon.rows[1].scripts.OnClick(addon.rows[1])
 assert(detail.shown and detail.record.text:find("Westfall"), "Clicking a row switches the window to that player")
 
 -- Clicking the zone name opens a menu of zones with recorded fights.
-local function MenuRows()
-    local shown = {}
-    for _, row in ipairs(addon.zoneMenu.rows) do
-        if row.shown and row.entry then shown[#shown + 1] = row end
-    end
-    return shown
-end
 local zoneButton = addon.window.zoneButton
 zoneButton.scripts.OnClick(zoneButton)
-assert(addon.zoneMenu.shown)
-local menuRows = MenuRows()
-assert(#menuRows == 2 and menuRows[1].entry.zone == "Westfall" and menuRows[2].entry.zone == "Duskwood",
+assert(menuOwner == zoneButton and #menuItems == 2, "One item per zone")
+assert(menuItems[1].text:find("Westfall", 1, true) and menuItems[2].text:find("Duskwood", 1, true),
     "Most recent zone first")
-assert(menuRows[1].left.text:find("(here)", 1, true) and menuRows[1].selectedTexture.shown)
-assert(menuRows[1].right.text:find("2 players  1%-1") and menuRows[2].right.text:find("1 player  "))
-menuRows[2].scripts.OnClick(menuRows[2])
-assert(not addon.zoneMenu.shown and addon.ViewedZone() == "Duskwood")
+assert(menuItems[1].text:find("(here)", 1, true) and menuItems[1].isSelected())
+assert(menuItems[1].text:find("2 players  1%-1") and menuItems[2].text:find("1 player  "))
+menuItems[2].setSelected()
+assert(addon.ViewedZone() == "Duskwood")
 assert(addon.window.zone.text:find("(viewing)", 1, true) and addon.window.zone.text:find("Duskwood"))
 assert(addon.rows[1].entry.key == "Stabby" and addon.rows[1].right.text:find("1%-3"), "Shows Duskwood's history")
 zoneButton.scripts.OnClick(zoneButton)
-menuRows = MenuRows()
-assert(menuRows[1].entry.zone == "Westfall" and menuRows[1].left.text:find("Back to Westfall"))
-assert(menuRows[3].entry.zone == "Duskwood" and menuRows[3].selectedTexture.shown)
-zoneButton.scripts.OnClick(zoneButton)
-assert(not addon.zoneMenu.shown, "Clicking the zone name again closes the menu")
-zoneButton.scripts.OnClick(zoneButton)
-MenuRows()[1].scripts.OnClick(MenuRows()[1])
+assert(menuItems[1].kind == "button" and menuItems[1].text:find("Back to Westfall"))
+assert(menuItems[3].text:find("Duskwood", 1, true) and menuItems[3].isSelected())
+menuItems[1].setSelected()
 assert(addon.ViewedZone() == "Westfall" and addon.view.zone == nil, "Back returns to the current zone")
-assert(UISpecialFrames[1] == "SkirmishLogZoneMenu", "Escape closes the zone menu")
 
 -- 8. Clear needs a second click; the first click alone keeps everything.
 local clear = addon.window.clear
 clear.scripts.OnClick(clear)
-assert(db.zones.Westfall and clear.text.text:find("Sure"))
+assert(db.zones.Westfall and clear.text.text:find("?", 1, true))
 clock = clock + 10
 clear.scripts.OnClick(clear)
 assert(db.zones.Westfall, "A slow second click only asks again")
 clear.scripts.OnClick(clear)
 assert(db.zones.Westfall == nil and db.zones.Duskwood, "Clear removes only the viewed zone")
 assert(not detail.shown, "The fight window closes when its player is cleared")
-assert(clear.text.text == "Clear" and Find("Cleared records for Westfall"))
+assert(clear.text.text == "C" and Find("Cleared records for Westfall"))
 shift = true
 clear.scripts.OnClick(clear)
 clear.scripts.OnClick(clear)
@@ -594,7 +616,7 @@ assert(table.concat(GameTooltip.lines, "\n"):find("Right%-click to share a map p
 messages = {}
 addon.rows[1].scripts.OnClick(addon.rows[1], "RightButton")
 assert(pinSet and pinSet.map == 1431 and pinSet.x == 0.4523 and superTracked == true, "Right-click sets the map pin")
-assert(chatText == "PINLINK:1431 Alliance ganking here", chatText)
+assert(chatText == "PINLINK:1431 Horde Stabby Brood Rogue (31).", chatText)
 assert(editBox.active and editBox.attributes.chatType == "CHANNEL" and editBox.attributes.channelTarget == 1
     and editBox.headerUpdates == 1 and plainChat == nil, "The chat box opens on General chat")
 assert(Find("Map pin set at 45%.2, 67%.9") and Find("Press Enter to post it in General chat"))
@@ -606,7 +628,7 @@ assert(editBox.attributes.channelTarget == 4)
 -- Not in General: the plain chat box opens instead, and the message says why.
 channels, messages, chatText = {2, "Trade", false}, {}, nil
 addon.rows[1].scripts.OnClick(addon.rows[1], "RightButton")
-assert(chatText == nil and plainChat and plainChat:find("Alliance ganking here") and Find("not in General chat"))
+assert(chatText == nil and plainChat and plainChat:find(" Horde Stabby Brood Rogue (31).", 1, true) and Find("not in General chat"))
 -- In General, but the chat box cannot be switched: plain chat box, different message.
 channels, messages, plainChat = {1, "General", false}, {}, nil
 ChatEdit_ActivateChat = function() error("blocked") end
@@ -625,11 +647,11 @@ local pinLine = addon.detailPanes.list.lines[1]
 assert(pinLine.spec.encounter == pinFight and pinLine.spec.tooltip[1]:find("45%.2, 67%.9"))
 chatText = nil
 pinLine.scripts.OnClick(pinLine, "RightButton")
-assert(chatText and chatText:find("Alliance ganking here") and pinLine.selectedTexture.shown)
+assert(chatText and chatText:find(" Horde Stabby Brood Rogue (31).", 1, true) and pinLine.selectedTexture.shown)
 -- Wins and draws can be pinned from the player row too.
 pinFight.outcome, chatText = "draw", nil
 addon.rows[1].scripts.OnClick(addon.rows[1], "RightButton")
-assert(chatText and chatText:find("Alliance ganking here", 1, true), chatText)
+assert(chatText and chatText:find(" Horde Stabby Brood Rogue (31).", 1, true), chatText)
 GameTooltip.lines = {}
 addon.rows[1].scripts.OnEnter(addon.rows[1])
 assert(table.concat(GameTooltip.lines, "\n"):find("where you last fought"))
@@ -651,6 +673,71 @@ SlashCmdList.SKIRMISHLOG("alerts off")
 assert(db.alerts == false)
 SlashCmdList.SKIRMISHLOG("lock")
 assert(db.window.locked and not addon.window.grip.shown)
+-- The window copies the client's damage meter: header, background, icon, bars.
+local window = addon.window
+local row = addon.rows[1]
+assert(row.entry and row.height == 16 and row.left == row.bar.name and row.right == row.bar.value)
+assert(row.left.text:find("^1%. "), "Rows are numbered")
+assert(row.bar.barMax >= row.bar.barValue and row.bar.barValue > 0)
+assert(row.bar.background.atlas == "ui-damagemeters-bar-shadowbg" and row.bar.edge.atlas == "ui-damagemeters-bar-shadowedge")
+assert(window.background.atlas == "damagemeters-background" and window.header.art.atlas == "ui-damagemeters-header-bar")
+assert(window.zone.text:find(addon.ViewedZone(), 1, true), "The header title is the zone")
+assert(row.icon.texture:find("QuestionMark"), "No class icon data: a question mark")
+CLASS_ICON_TCOORDS = {ROGUE = {0.5, 0.73, 0, 0.25}, MAGE = {0.25, 0.49, 0, 0.25}}
+addon.RefreshUI()
+assert(row.icon.texture:find("Classes"), "Class icon from CLASS_ICON_TCOORDS")
+local noAtlas = C_Texture.GetAtlasInfo
+C_Texture.GetAtlasInfo = function(name)
+    if name:find("^classicon%-") then
+        return {file = "atlas-file", leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1}
+    end
+end
+addon.RefreshUI()
+assert(row.icon.texture == "atlas-file", "The client's class icon atlas comes first")
+C_Texture.GetAtlasInfo, CLASS_ICON_TCOORDS = noAtlas, nil
+assert(row.bar.fill.atlas == "UI-HUD-CoolDownManager-Bar", "The meter's bar fill")
+-- The gear opens a settings menu.
+window.settings.scripts.OnClick(window.settings)
+assert(menuOwner == window.settings and MenuItem("Lock window").isSelected())
+local sound = db.alertSound
+MenuItem("Alert sound").setSelected()
+assert(db.alertSound == not sound)
+MenuItem("Alert sound").setSelected()
+MenuItem("Lock window").setSelected()
+assert(not db.window.locked and window.grip.shown)
+MenuItem("Lock window").setSelected()
+assert(db.window.locked and not window.grip.shown)
+-- The red button collapses the window to its header and back, keeping its open height.
+local openHeight = window.height
+window.collapse.scripts.OnClick(window.collapse)
+assert(db.window.collapsed and not window.body.shown and window.height == addon.Skin.HEADER)
+assert(db.window.height == openHeight and window.collapse.art.atlas == "UI-QuestTrackerButton-Expand-All")
+window.collapse.scripts.OnClick(window.collapse)
+assert(not db.window.collapsed and window.body.shown and window.height == openHeight)
+assert(window.collapse.art.atlas == "UI-QuestTrackerButton-Collapse-All")
+-- The minimap button opens and closes the addon, opens settings, and moves by dragging.
+local minimapButton = addon.minimapButton
+assert(minimapButton.shown and db.minimap.angle == 200)
+minimapButton.scripts.OnClick(minimapButton, "LeftButton")
+assert(not window.shown and db.window.hidden)
+minimapButton.scripts.OnClick(minimapButton, "LeftButton")
+assert(window.shown and not db.window.hidden)
+minimapButton.scripts.OnClick(minimapButton, "RightButton")
+assert(menuOwner == minimapButton and MenuItem("Minimap button").isSelected())
+MenuItem("Minimap button").setSelected()
+assert(db.minimap.hide and not minimapButton.shown)
+SlashCmdList.SKIRMISHLOG("minimap")
+assert(not db.minimap.hide and minimapButton.shown)
+MenuItem("Close Skirmish Log").setSelected()
+assert(not window.shown and db.window.hidden)
+SlashCmdList.SKIRMISHLOG("show")
+cursorX, cursorY = 0, 50
+minimapButton.scripts.OnDragStart(minimapButton)
+minimapButton.scripts.OnUpdate(minimapButton)
+minimapButton.scripts.OnDragStop(minimapButton)
+assert(math.abs(db.minimap.angle - 90) < 1e-9 and minimapButton.scripts.OnUpdate == nil, "Dragging sets the angle")
+local offsetX, offsetY = addon.MinimapOffset(90, 80)
+assert(math.abs(offsetX) < 1e-9 and math.abs(offsetY - 80) < 1e-9)
 messages = {}
 SlashCmdList.SKIRMISHLOG("name")
 assert(Find("Target a player"))
@@ -666,7 +753,7 @@ assert(Find("combat log not available"))
 
 -- Saved data reloads cleanly.
 local reloaded = addon.NormalizeDB(db)
-assert(reloaded.alerts == false and reloaded.window.locked)
+assert(reloaded.alerts == false and reloaded.window.locked and reloaded.minimap.angle == 90)
 secretValues = false
 
 print("core tests passed")

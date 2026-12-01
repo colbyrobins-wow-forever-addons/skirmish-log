@@ -27,3 +27,50 @@ Follow the release gate in `../WOW-ADDON-PRACTICES.md`. The upload kit is in
 `colbyrobins-wow-forever-addons/skirmish-log`.
 
 Entries for released versions are in `docs/development-history.md`.
+
+## 2026-11-30: Damage-meter look
+
+- The main window and the fight window (Detail.lua) are drawn like the
+  client's built-in damage meter; the old look is removed.
+- New `Skin.lua` (TOC change: restart the client, `/reload` is not enough)
+  holds the shared parts. Atlases, fonts, and button sizes and anchors were
+  read from the client's `DamageMeterSessionWindow1` with a temporary dump
+  command, since removed. Row size, icon size, and text insets are secret
+  there, so they were measured from a screenshot (row 16, icon 24x16, name
+  inset 3, value inset 5, right margin 11). Row spacing (2) is a guess.
+- Header: zone title opens the game's dropdown menu (`MenuUtil`) of zones,
+  with totals in its tooltip; C = Clear (two clicks); gear = settings menu
+  (lock, alerts, sound, minimap button, close); red = collapse to the header
+  (`db.window.collapsed`; the window is pinned by its top-left so the header
+  stays put, and the open height is kept). The expand art
+  `UI-QuestTrackerButton-Expand-All` is assumed from the collapse art's name.
+- New `MinimapButton.lua` (TOC change, restart the client): left-click
+  toggles the window, right-click opens settings, drag moves it
+  (`db.minimap.angle`, `db.minimap.hide`); `/skirmish minimap` toggles it. Fight window: player name and record in
+  the header, red = close, meter bars with spell icons.
+- Class icons: the client's `classicon-*` atlas, else `CLASS_ICON_TCOORDS`,
+  else a question mark.
+- Saved variables from the test builds may still hold `style` and a large
+  `meterDump`; the addon ignores both.
+- `scripts/check.ps1` passed (luacheck on 10 files, all 6 Lua suites, TOC
+  check), and `git diff --check` is clean. Committed together with the pin-note
+  changes (they share files). User reported the new look, collapse, and
+  minimap button "look good" in game; in-game acceptance of the full checklist
+  is still pending. The release screenshots in `release/screenshots/` show the
+  old look. No version change.
+
+## 2026-11-28: Test session (pin note)
+
+- Base commit `6615d8a`; `git status --short` clean apart from this entry.
+- Moved the client junction
+  `C:/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns/SkirmishLog`
+  from the old clone at `OneDrive/Documents/ChatGPT/wow-addons-ForeverHitList`
+  to `<repository>/SkirmishLog` (link only, no real folder, so no backup);
+  all 11 files match by SHA-256 through it. The client was closed.
+- Checklist:
+  - Right-click a player row: map pin set, chat box opens on General with
+    `<pin> <Horde|Ally> <name> <class> (<level>).`; class and level left out when
+    unknown. Players fought before this build show the side opposite yours.
+  - Right-click a fight in the fight window: same note.
+  - Press Enter: the pin link posts and is clickable for others.
+- In-game acceptance pending.

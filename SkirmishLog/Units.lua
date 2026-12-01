@@ -96,6 +96,7 @@ function addon.ReadEnemy(unit)
         class = Text(className),
         classFile = Text(classFile),
         race = Text((Call(UnitRace, unit))),
+        faction = Text((Call(UnitFactionGroup, unit))),
         level = type(level) == "number" and level or nil,
         guid = Text((Call(UnitGUID, unit))),
     }
@@ -179,8 +180,7 @@ end
 
 -- Your faction ("Horde" or "Alliance"), or nil where the client won't say.
 function addon.PlayerFaction()
-    local faction = Call(UnitFactionGroup, "player")
-    return type(faction) == "string" and addon.Readable(faction) and faction or nil
+    return Text((Call(UnitFactionGroup, "player")))
 end
 
 -- Sets the client's map pin (shown on the map, minimap, and screen) and

@@ -1,14 +1,14 @@
 # Skirmish Log
 
-A small meter-style window that remembers every enemy player you fight, zone by
+A small window, drawn like the game's built-in damage meter, that remembers every enemy player you fight, zone by
 zone. Win or lose, the fight is saved, and the next time someone who beat you
 shows up you get a warning.
 
 ## Features
 
-- **One row per enemy player** in the current zone, newest fight on top: level,
-  name, class-colored bar, your record against them (wins-losses), W/L ratio,
-  and how long ago you last fought.
+- **One row per enemy player** in the current zone, newest fight on top: class
+  icon, rank, level, name, class-colored bar, your record against them
+  (wins-losses), W/L ratio, and how long ago you last fought.
 - **Both names**: Forever surnames are shown with the first name ("Hyperion
   Brood") wherever the client shows them on the unit's tooltip or nameplate.
   A surname seen later is added to older records. `/skirmish name` with a player
@@ -22,14 +22,13 @@ shows up you get a warning.
   The main pane shows only that fight's damage, like a damage meter: damage
   dealt and taken with DPS, and one class-colored bar per attack with its
   spell icon, amount, and share. Hover a bar for hits, crits, average, and biggest hit.
-  Drag the title bar to move
-  the window; `x` or Escape closes it.
+  Drag the header to move
+  the window; the red button or Escape closes it.
 - **Share where you fought**: each fight saves where it happened (where you
   died, for a loss). **Right-click a player** to set a map pin where you
   last fought them, win, loss, or draw: it shows on your map and minimap,
-  and your chat box opens on **General chat** with the pin's link and a warning
-  for others nearby ("Alliance ganking here", or "Horde ..." if
-  you are Alliance). Press Enter to post it, or Escape to keep it to
+  and your chat box opens on **General chat** with the pin's link and who
+  it was ("[pin] Horde Stabby Brood Rogue (31).", or "Ally" for Alliance). Press Enter to post it, or Escape to keep it to
   yourself. If you are not in General, the chat box opens on your last
   channel instead. In the fight window, right-click any fight to pin that one.
   Fights saved before this feature, or where the client hides your position
@@ -38,13 +37,20 @@ shows up you get a warning.
   your target, or under your mouse, a chat warning (and a raid-warning sound)
   tells you their record against you. It repeats at most every five minutes per
   player. A `NEARBY` tag also marks their row for a minute.
-- **Saved per zone, kept until you clear it.** Click the zone name to pick
+- **Saved per zone, kept until you clear it.** Click the zone name (the
+  header title; hover it for the zone's totals) to pick
   another zone's history. The menu lists only zones with recorded fights, most
   recent first, with player count and record; **Back to** returns to the zone
   you are in. Nothing is ever deleted automatically.
-- **Clear** clears the zone you are viewing: click it, then click again within
+- **C** clears the zone you are viewing: click it, then click again within
   three seconds. Shift-click twice clears every zone.
-- Drag the title bar to move, drag the corner to resize, scroll to see more.
+- The **red button** collapses the window to its header; click it again to
+  show the player list.
+- Drag the header to move, drag the corner to resize, scroll to see more.
+- The **minimap button** opens and closes Skirmish Log; right-click it for
+  settings, drag it to move it around the minimap.
+- The **gear** opens settings: **Lock window**, **Rival alerts**, **Alert
+  sound**, **Minimap button**, and **Close Skirmish Log**.
 
 ## Commands
 
@@ -52,6 +58,7 @@ shows up you get a warning.
 | --- | --- |
 | `/skirmish` | Show or hide the window |
 | `/skirmish lock`, `/skirmish unlock` | Lock the window's position and size |
+| `/skirmish minimap` | Show or hide the minimap button |
 | `/skirmish reset` | Put the window back in the middle at its default size |
 | `/skirmish alerts on\|off` | Turn the rival warning on or off |
 | `/skirmish sound on\|off` | Turn the warning sound on or off |

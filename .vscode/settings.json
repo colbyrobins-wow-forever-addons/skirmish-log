@@ -30,6 +30,11 @@
         "ChatEdit_ChooseBoxForSend",
         "ChatEdit_ActivateChat",
         "ChatEdit_UpdateHeader",
-        "UnitFactionGroup"
+        "UnitFactionGroup",
+        "CLASS_ICON_TCOORDS",
+        "C_Texture",
+        "MenuUtil",
+        "Minimap",
+        "GetCursorPosition"
     ]
 }

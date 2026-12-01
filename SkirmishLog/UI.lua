@@ -1,12 +1,15 @@
--- The Skirmish Log window: one row per enemy player in the viewed zone.
+-- The Skirmish Log window: one row per enemy player in the viewed zone, drawn
+-- like the game's built-in damage meter (see Skin.lua).
 local _, addon = ...
 
-local ROW_HEIGHT = 18
-local TITLE_HEIGHT = 20
-local SUMMARY_HEIGHT = 16
+local Skin = addon.Skin
 local NEARBY_SECONDS = 60
 local CONFIRM_SECONDS = 3
-local WHITE = "Interface\\Buttons\\WHITE8X8"
+local ROW_STEP = Skin.ROW + Skin.GAP
+local ROWS_TOP = Skin.HEADER + 2
+local ROWS_LEFT, ROWS_RIGHT, ROWS_BOTTOM = 5, -11, 6
+local DEFAULT_WIDTH, DEFAULT_HEIGHT = 324, 200
+local MIN_WIDTH, MIN_HEIGHT, MAX_WIDTH, MAX_HEIGHT = 200, 90, 700, 900
 
 local window, db
 local rows = {}
@@ -21,31 +24,13 @@ local function Now()
     return time()
 end
 
+-- Saves where the window is. A collapsed window keeps its open height.
 local function SavePosition()
     local point, _, relativePoint, x, y = window:GetPoint(1)
     local saved = db.window
     saved.point, saved.relativePoint, saved.x, saved.y = point, relativePoint, x, y
-    saved.width, saved.height = window:GetWidth(), window:GetHeight()
-end
-
-local function FlatButton(parent, label, width, tooltip, onClick)
-    local button = CreateFrame("Button", nil, parent)
-    button:SetSize(width, 16)
-    button.text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    button.text:SetPoint("CENTER")
-    button.text:SetText(label)
-    local highlight = button:CreateTexture(nil, "HIGHLIGHT")
-    highlight:SetAllPoints()
-    highlight:SetColorTexture(1, 1, 1, 0.15)
-    button:RegisterForClicks("LeftButtonUp")
-    button:SetScript("OnClick", onClick)
-    button:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText(tooltip, 1, 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    return button
+    saved.width = window:GetWidth()
+    if not saved.collapsed then saved.height = window:GetHeight() end
 end
 
 -- Fight details for one player, shown on hover.
@@ -109,7 +94,7 @@ function addon.ShareFightLocation(player, encounter)
     end
     local where = encounter.where
     local link, pinned = addon.SetMapPin(where)
-    local inGeneral, why = addon.PutInGeneralChat(addon.PinShareText(link, addon.PlayerFaction()))
+    local inGeneral, why = addon.PutInGeneralChat(addon.PinShareText(link, player, addon.PlayerFaction()))
     local hint = "  Press Enter to post it in General chat."
     if not inGeneral then
         hint = why == "not-joined" and "  You are not in General chat, so the chat box uses your last channel."
@@ -127,30 +112,21 @@ local function ShareLastFight(entry)
     addon.ShareFightLocation(player, located or newest)
 end
 
+-- A row: class icon, then a meter bar with the player on the left and the
+-- record on the right (row.left and row.right are the bar's texts).
 local function CreateRow(index)
-    local row = CreateFrame("Button", nil, window)
-    row:SetHeight(ROW_HEIGHT - 1)
-    row:SetPoint("TOPLEFT", window, "TOPLEFT", 2,
-        -(TITLE_HEIGHT + SUMMARY_HEIGHT + 2 + (index - 1) * ROW_HEIGHT))
-    row:SetPoint("RIGHT", window, "RIGHT", -2, 0)
-    row.background = row:CreateTexture(nil, "BACKGROUND")
-    row.background:SetAllPoints()
-    row.background:SetColorTexture(1, 1, 1, 0.04)
-    row.bar = row:CreateTexture(nil, "BORDER")
-    row.bar:SetPoint("TOPLEFT")
-    row.bar:SetPoint("BOTTOMLEFT")
-    row.bar:SetTexture(WHITE)
-    row.left = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.left:SetPoint("LEFT", 4, 0)
-    row.left:SetJustifyH("LEFT")
-    row.right = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.right:SetPoint("RIGHT", -4, 0)
-    row.right:SetJustifyH("RIGHT")
-    row.left:SetPoint("RIGHT", row.right, "LEFT", -4, 0)
-    row.left:SetWordWrap(false)
-    local highlight = row:CreateTexture(nil, "HIGHLIGHT")
-    highlight:SetAllPoints()
-    highlight:SetColorTexture(1, 1, 1, 0.1)
+    local row = CreateFrame("Button", nil, window.body)
+    row:SetHeight(Skin.ROW)
+    row:SetPoint("TOPLEFT", window, "TOPLEFT", ROWS_LEFT, -(ROWS_TOP + (index - 1) * ROW_STEP))
+    row:SetPoint("RIGHT", window, "RIGHT", ROWS_RIGHT, 0)
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetPoint("TOPLEFT")
+    row.icon:SetPoint("BOTTOMLEFT")
+    row.icon:SetWidth(Skin.ICON_WIDTH)
+    row.bar = Skin.Bar(row)
+    row.bar:SetPoint("TOPLEFT", row.icon, "TOPRIGHT")
+    row.bar:SetPoint("BOTTOMRIGHT")
+    row.left, row.right = row.bar.name, row.bar.value
     row:SetScript("OnEnter", ShowPlayerTooltip)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -166,13 +142,13 @@ local function CreateRow(index)
 end
 
 local function VisibleRows()
-    local height = window:GetHeight() - TITLE_HEIGHT - SUMMARY_HEIGHT - 6
-    return math.max(1, math.floor(height / ROW_HEIGHT))
+    local height = window:GetHeight() - ROWS_TOP - ROWS_BOTTOM
+    return math.max(1, math.floor((height + Skin.GAP) / ROW_STEP))
 end
 
-local function RowText(entry, now)
+local function RowText(entry, now, rank)
     local player = entry.player
-    local text = addon.FormatLevel(player.level) .. "  " .. addon.DisplayName(player)
+    local text = rank .. ". " .. addon.FormatLevel(player.level) .. "  " .. addon.DisplayName(player)
     if addon.tracker and addon.tracker:Get(entry.key) then
         text = "|cffffd100>|r " .. text
     end
@@ -192,9 +168,8 @@ function addon.RefreshUI()
     local totals = addon.ZoneTotals(db, zone)
     local current = zone == addon.currentZone
     window.zone:SetText((current and "" or "|cffaaaaaa(viewing)|r ") .. zone)
-    if addon.RenderZoneMenu then addon.RenderZoneMenu() end
-    window.totals:SetText(totals.players .. " players  |cff4dff4d" .. totals.wins .. "W|r |cffff4d4d"
-        .. totals.losses .. "L|r  " .. addon.FormatRatio(totals.wins, totals.losses))
+    window.totalsText = totals.players .. " players  |cff4dff4d" .. totals.wins .. "W|r |cffff4d4d"
+        .. totals.losses .. "L|r  " .. addon.FormatRatio(totals.wins, totals.losses)
     window.empty:SetShown(#list == 0)
 
     local visible = VisibleRows()
@@ -204,7 +179,6 @@ function addon.RefreshUI()
         local player = entry.player
         most = math.max(most, player.wins + player.losses + player.draws)
     end
-    local width = window:GetWidth() - 4
     for index = 1, math.max(visible, #rows) do
         local row = rows[index] or (index <= visible and CreateRow(index))
         local entry = index <= visible and list[view.offset + index]
@@ -212,16 +186,14 @@ function addon.RefreshUI()
             row.entry = entry or nil
             if entry then
                 local player = entry.player
-                local fights = player.wins + player.losses + player.draws
-                row.bar:SetWidth(math.max(1, width * fights / most))
-                local r, g, b = addon.ClassColor(player.classFile)
-                row.bar:SetVertexColor(r, g, b, 0.45)
-                row.left:SetText(RowText(entry, now))
-                local cr, cg, cb = addon.RecordColor(player.wins, player.losses)
+                row.bar:SetMinMaxValues(0, most)
+                row.bar:SetValue(player.wins + player.losses + player.draws)
+                row.bar:SetStatusBarColor(addon.ClassColor(player.classFile))
+                Skin.SetClassIcon(row.icon, player.classFile)
+                row.left:SetText(RowText(entry, now, view.offset + index))
                 row.right:SetText(addon.FormatRecord(player.wins, player.losses)
                     .. " (" .. addon.FormatRatio(player.wins, player.losses) .. ")  "
                     .. addon.FormatAgo(now - player.last))
-                row.right:SetTextColor(cr, cg, cb)
                 row:Show()
             else
                 row:Hide()
@@ -230,15 +202,13 @@ function addon.RefreshUI()
     end
 end
 
--- Zone menu: click the zone name to pick a zone with recorded fights.
-local MENU_ROWS = 12
-local MENU_ROW_HEIGHT = 16
-local menu
+-- Zone menu (the game's dropdown menu): click the zone name to pick a zone
+-- with recorded fights.
+local MENU_HEIGHT = 240
 
 local function SelectZone(zone)
     view.zone = zone ~= addon.currentZone and zone or nil
     view.offset = 0
-    if menu then menu:Hide() end
     addon.RefreshUI()
 end
 
@@ -264,99 +234,31 @@ function addon.ZoneMenuEntries()
     return entries
 end
 
-local function MenuRow(index)
-    local row = CreateFrame("Button", nil, menu)
-    row:SetHeight(MENU_ROW_HEIGHT)
-    row:SetPoint("TOPLEFT", menu, "TOPLEFT", 3, -(3 + (index - 1) * MENU_ROW_HEIGHT))
-    row:SetPoint("RIGHT", menu, "RIGHT", -3, 0)
-    row.selectedTexture = row:CreateTexture(nil, "BACKGROUND")
-    row.selectedTexture:SetAllPoints()
-    row.selectedTexture:SetColorTexture(1, 0.82, 0, 0.18)
-    row.highlight = row:CreateTexture(nil, "HIGHLIGHT")
-    row.highlight:SetAllPoints()
-    row.highlight:SetColorTexture(1, 1, 1, 0.12)
-    row.right = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.right:SetPoint("RIGHT", -4, 0)
-    row.left = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.left:SetPoint("LEFT", 4, 0)
-    row.left:SetPoint("RIGHT", row.right, "LEFT", -6, 0)
-    row.left:SetJustifyH("LEFT")
-    row.left:SetWordWrap(false)
-    row:RegisterForClicks("LeftButtonUp")
-    row:SetScript("OnClick", function(self)
-        if self.entry and self.entry.zone then SelectZone(self.entry.zone) end
-    end)
-    row:EnableMouseWheel(true)
-    row:SetScript("OnMouseWheel", function(_, delta) menu:GetScript("OnMouseWheel")(menu, delta) end)
-    menu.rows[index] = row
-    return row
-end
-
-function addon.RenderZoneMenu()
-    if not menu or not menu:IsShown() then return end
-    local entries = addon.ZoneMenuEntries()
-    local count = math.min(MENU_ROWS, #entries)
-    menu.offset = math.max(0, math.min(menu.offset, #entries - count))
-    menu:SetSize(math.max(220, window:GetWidth() - 8), count * MENU_ROW_HEIGHT + 6)
-    for index = 1, math.max(count, #menu.rows) do
-        local row = menu.rows[index] or (index <= count and MenuRow(index))
-        local entry = index <= count and entries[menu.offset + index]
-        if row then
-            row.entry = entry or nil
-            if entry then
-                row.left:SetText(entry.text)
-                row.right:SetText(entry.right or "")
-                row.selectedTexture:SetShown(entry.selected == true)
-                row.highlight:SetShown(entry.zone ~= nil)
-                row:Show()
-            else
-                row:Hide()
-            end
+local function BuildZoneMenu(_, root)
+    root:SetScrollMode(MENU_HEIGHT)
+    for _, entry in ipairs(addon.ZoneMenuEntries()) do
+        local text = entry.right and (entry.text .. "   |cffaaaaaa" .. entry.right .. "|r") or entry.text
+        local function Select() SelectZone(entry.zone) end
+        if not entry.zone then
+            root:CreateTitle(text)
+        elseif entry.selected ~= nil then
+            root:CreateRadio(text, function() return entry.selected end, Select)
+        else
+            root:CreateButton(text, Select)
         end
     end
 end
 
-local function CreateZoneMenu(anchor)
-    menu = CreateFrame("Frame", "SkirmishLogZoneMenu", window,
-        BackdropTemplateMixin and "BackdropTemplate" or nil)
-    addon.zoneMenu = menu
-    menu.rows, menu.offset = {}, 0
-    menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", -2, -2)
-    menu:SetFrameStrata("DIALOG")
-    menu:SetClampedToScreen(true)
-    menu:EnableMouse(true)
-    if menu.SetBackdrop then
-        menu:SetBackdrop({bgFile = WHITE, edgeFile = WHITE, edgeSize = 1})
-        menu:SetBackdropColor(0.06, 0.06, 0.08, 0.97)
-        menu:SetBackdropBorderColor(0.4, 0.4, 0.4, 1)
-    end
-    menu:EnableMouseWheel(true)
-    menu:SetScript("OnMouseWheel", function(_, delta)
-        menu.offset = math.max(0, menu.offset - delta)
-        addon.RenderZoneMenu()
-    end)
-    if UISpecialFrames then table.insert(UISpecialFrames, "SkirmishLogZoneMenu") end
-    menu:Hide()
-end
+-- Clear ("C") asks for a second click within a few seconds. Shift-click clears every zone.
+local CLEAR_LABELS = {idle = "C", zone = "|cffff4d4d?|r", all = "|cffff4d4d!|r"}
 
-local function ToggleZoneMenu()
-    if menu:IsShown() then
-        menu:Hide()
-        return
-    end
-    menu.offset = 0
-    menu:Show()
-    addon.RenderZoneMenu()
-end
-
--- Clear asks for a second click within a few seconds. Shift-click clears every zone.
 local function ClearClicked(button)
     local all = IsShiftKeyDown and IsShiftKeyDown()
     local mode = all and "all" or "zone"
     local now = GetTime()
     if button.confirm == mode and now - button.confirmAt <= CONFIRM_SECONDS then
         button.confirm = nil
-        button.text:SetText("Clear")
+        button.text:SetText(CLEAR_LABELS.idle)
         if all then
             addon.ClearAll(db)
             addon.Message("Cleared records for every zone.")
@@ -370,115 +272,118 @@ local function ClearClicked(button)
         return
     end
     button.confirm, button.confirmAt = mode, now
-    button.text:SetText(all and "|cffff4d4dAll?|r" or "|cffff4d4dSure?|r")
+    button.text:SetText(all and CLEAR_LABELS.all or CLEAR_LABELS.zone)
 end
 
 local function ApplyLock()
-    local locked = db.window.locked
-    window.grip:SetShown(not locked)
+    window.grip:SetShown(not db.window.locked)
 end
+
+-- Collapsed, the window is only its header, like the client's minimized meter.
+local function ApplyCollapse()
+    local collapsed = db.window.collapsed == true
+    window.body:SetShown(not collapsed)
+    if collapsed then
+        window:SetResizeBounds(MIN_WIDTH, Skin.HEADER, MAX_WIDTH, Skin.HEADER)
+        window:SetHeight(Skin.HEADER)
+    else
+        window:SetResizeBounds(MIN_WIDTH, MIN_HEIGHT, MAX_WIDTH, MAX_HEIGHT)
+        window:SetHeight(db.window.height or DEFAULT_HEIGHT)
+    end
+    window.collapse.art:SetAtlas(collapsed and "UI-QuestTrackerButton-Expand-All"
+        or "UI-QuestTrackerButton-Collapse-All")
+end
+
+-- Anchors the window by its top-left corner, so collapsing keeps the header in place.
+local function PinTop()
+    local left, top = window:GetLeft(), window:GetTop()
+    window:ClearAllPoints()
+    window:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+end
+
+function addon.SetCollapsed(collapsed)
+    PinTop()
+    SavePosition() -- before collapsing, so the open height is kept
+    db.window.collapsed = collapsed
+    ApplyCollapse()
+end
+
+-- Settings menu behind the gear (and the minimap button's right-click).
+local function BuildSettings(_, root)
+    root:CreateTitle("Settings")
+    root:CreateCheckbox("Lock window", function() return db.window.locked == true end,
+        function() addon.SetLocked(not db.window.locked) end)
+    root:CreateCheckbox("Rival alerts", function() return db.alerts == true end,
+        function() db.alerts = not db.alerts end)
+    root:CreateCheckbox("Alert sound", function() return db.alertSound == true end,
+        function() db.alertSound = not db.alertSound end)
+    root:CreateCheckbox("Minimap button", function() return not db.minimap.hide end,
+        function() addon.SetMinimapButtonShown(db.minimap.hide == true) end)
+    root:CreateDivider()
+    root:CreateButton("Close Skirmish Log", function() addon.SetShown(false) end)
+end
+
+function addon.OpenSettings(owner)
+    MenuUtil.CreateContextMenu(owner, BuildSettings)
+end
+
 
 function addon.CreateWindow(savedDB)
     db = savedDB
     local saved = db.window
-    window = CreateFrame("Frame", "SkirmishLogFrame", UIParent,
-        BackdropTemplateMixin and "BackdropTemplate" or nil)
+    window = CreateFrame("Frame", "SkirmishLogFrame", UIParent)
     addon.window = window
-    window:SetSize(saved.width or 260, saved.height or 200)
+    window:SetSize(saved.width or DEFAULT_WIDTH, saved.height or DEFAULT_HEIGHT)
     window:SetPoint(saved.point or "CENTER", UIParent, saved.relativePoint or saved.point or "CENTER",
         saved.x or 0, saved.y or 0)
     window:SetClampedToScreen(true)
     window:SetMovable(true)
     window:SetResizable(true)
     window:EnableMouse(true)
-    if window.SetResizeBounds then
-        window:SetResizeBounds(180, 90, 700, 900)
-    elseif window.SetMinResize then
-        window:SetMinResize(180, 90)
-    end
-    if window.SetBackdrop then
-        window:SetBackdrop({bgFile = WHITE, edgeFile = WHITE, edgeSize = 1})
-        window:SetBackdropColor(0.04, 0.04, 0.06, 0.82)
-        window:SetBackdropBorderColor(0, 0, 0, 1)
-    end
+    -- Everything below the header; collapsing hides it.
+    window.body = CreateFrame("Frame", nil, window)
+    window.body:SetAllPoints()
+    window.background = Skin.Background(window.body)
 
-    local title = CreateFrame("Frame", nil, window)
-    title:SetPoint("TOPLEFT", 1, -1)
-    title:SetPoint("TOPRIGHT", -1, -1)
-    title:SetHeight(TITLE_HEIGHT)
-    title:EnableMouse(true)
-    title:RegisterForDrag("LeftButton")
-    title:SetScript("OnDragStart", function()
+    local header = Skin.Header(window, function()
         if not db.window.locked then window:StartMoving() end
-    end)
-    title:SetScript("OnDragStop", function()
+    end, function()
         window:StopMovingOrSizing()
         SavePosition()
     end)
-    local titleBackground = title:CreateTexture(nil, "BACKGROUND")
-    titleBackground:SetAllPoints()
-    titleBackground:SetColorTexture(0.35, 0.05, 0.05, 0.9)
-    local label = title:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    label:SetPoint("LEFT", 6, 0)
-    label:SetText("Skirmish Log")
-
-    local close = FlatButton(title, "x", 16, "Hide the window (/skirmish to show)", function()
-        addon.SetShown(false)
+    window.header = header
+    local collapse = Skin.RedButton(header, function()
+        return db.window.collapsed and "Show the player list" or "Collapse to the header"
+    end, function()
+        addon.SetCollapsed(not db.window.collapsed)
     end)
-    close:SetPoint("RIGHT", -2, 0)
-    local clear = FlatButton(title, "Clear", 38,
+    window.collapse = collapse
+    local settings = Skin.GearButton(header, "Settings", function(self) addon.OpenSettings(self) end)
+    settings:SetPoint("RIGHT", collapse, "LEFT", -2, -2)
+    window.settings = settings
+    local clear = Skin.LetterButton(header, CLEAR_LABELS.idle,
         "Clear this zone's records: click twice.\nShift-click twice to clear every zone.", ClearClicked)
-    clear:SetPoint("RIGHT", close, "LEFT", -2, 0)
+    clear:SetPoint("RIGHT", settings, "LEFT", -2, 3)
     window.clear = clear
-    window.totals = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    window.totals:SetPoint("TOPRIGHT", -6, -(TITLE_HEIGHT + 3))
-    window.totals:SetJustifyH("RIGHT")
-    -- The zone name is a button that opens the zone menu.
-    local zoneButton = CreateFrame("Button", nil, window)
-    zoneButton:SetPoint("TOPLEFT", 4, -(TITLE_HEIGHT + 1))
-    zoneButton:SetPoint("RIGHT", window.totals, "LEFT", -6, 0)
-    zoneButton:SetHeight(SUMMARY_HEIGHT)
-    local arrow = zoneButton:CreateTexture(nil, "OVERLAY")
-    arrow:SetSize(10, 10)
-    arrow:SetPoint("LEFT", 2, 0)
-    arrow:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
-    local zoneHighlight = zoneButton:CreateTexture(nil, "HIGHLIGHT")
-    zoneHighlight:SetAllPoints()
-    zoneHighlight:SetColorTexture(1, 1, 1, 0.1)
-    window.zone = zoneButton:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    window.zone:SetPoint("LEFT", arrow, "RIGHT", 3, 0)
-    window.zone:SetPoint("RIGHT", 0, 0)
-    window.zone:SetJustifyH("LEFT")
-    window.zone:SetWordWrap(false)
-    zoneButton:RegisterForClicks("LeftButtonUp")
-    zoneButton:SetScript("OnClick", function() ToggleZoneMenu() end)
-    zoneButton:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Click to see another zone's history", 1, 1, 1)
-        GameTooltip:Show()
+    -- The title is the zone: a dropdown of zones with recorded fights.
+    local zoneButton = Skin.Dropdown(header, function()
+        return window.totalsText .. "\nClick to see another zone's history"
+    end, function(self)
+        MenuUtil.CreateContextMenu(self, BuildZoneMenu)
     end)
-    zoneButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    window.zoneButton = zoneButton
-    CreateZoneMenu(zoneButton)
-    window.empty = window:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    window.empty:SetPoint("TOPLEFT", 8, -(TITLE_HEIGHT + SUMMARY_HEIGHT + 8))
-    window.empty:SetPoint("RIGHT", -8, 0)
-    window.empty:SetJustifyH("LEFT")
+    zoneButton:SetPoint("RIGHT", clear, "LEFT", -5, 0)
+    window.zoneButton, window.zone = zoneButton, zoneButton.text
+
+    window.empty = window.body:CreateFontString(nil, "OVERLAY", Skin.TITLE_FONT)
+    window.empty:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 20, 0)
+    window.empty:SetPoint("BOTTOMRIGHT", -20, 0)
+    window.empty:SetJustifyH("CENTER")
     window.empty:SetText("No enemy players recorded in this zone yet.")
 
-    local grip = CreateFrame("Button", nil, window)
-    grip:SetSize(14, 14)
-    grip:SetPoint("BOTTOMRIGHT", -1, 1)
-    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-    grip:SetScript("OnMouseDown", function() window:StartSizing("BOTTOMRIGHT") end)
-    grip:SetScript("OnMouseUp", function()
-        window:StopMovingOrSizing()
+    window.grip = Skin.ResizeHandle(window.body, window, function()
         SavePosition()
         addon.RefreshUI()
     end)
-    window.grip = grip
 
     window:EnableMouseWheel(true)
     window:SetScript("OnMouseWheel", function(_, delta)
@@ -489,18 +394,20 @@ function addon.CreateWindow(savedDB)
     window:SetScript("OnShow", function() addon.RefreshUI() end)
     local sinceRefresh = 0
     window:SetScript("OnUpdate", function(_, elapsed)
+        window.grip:SetAlpha(window:IsMouseOver() and 1 or 0)
         sinceRefresh = sinceRefresh + elapsed
         if sinceRefresh >= 5 then
             sinceRefresh = 0
             if clear.confirm and GetTime() - clear.confirmAt > CONFIRM_SECONDS then
                 clear.confirm = nil
-                clear.text:SetText("Clear")
+                clear.text:SetText(CLEAR_LABELS.idle)
             end
             addon.RefreshUI()
         end
     end)
 
     ApplyLock()
+    ApplyCollapse()
     window:SetShown(not saved.hidden)
     addon.RefreshUI()
     return window
@@ -520,7 +427,8 @@ function addon.ResetWindow()
     db.window = {locked = db.window.locked}
     window:ClearAllPoints()
     window:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-    window:SetSize(260, 200)
+    window:SetSize(DEFAULT_WIDTH, DEFAULT_HEIGHT)
+    ApplyCollapse()
     SavePosition()
     addon.SetShown(true)
 end

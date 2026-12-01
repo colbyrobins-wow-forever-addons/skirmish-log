@@ -11,6 +11,8 @@ Tracker.lua
 Format.lua
 Units.lua
 Report.lua
+Skin.lua
 UI.lua
 Detail.lua
+MinimapButton.lua
 Core.lua

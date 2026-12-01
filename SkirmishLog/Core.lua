@@ -462,6 +462,9 @@ function addon.SlashCommand(input)
     elseif command == "reset" then
         addon.ResetWindow()
         Message("Window position and size reset.")
+    elseif command == "minimap" then
+        addon.SetMinimapButtonShown(db.minimap.hide == true)
+        Message("Minimap button " .. (db.minimap.hide and "hidden" or "shown") .. ".")
     elseif command == "alerts" then
         Toggle(argument, "alerts", "Rival alerts")
     elseif command == "sound" then
@@ -475,6 +478,7 @@ function addon.SlashCommand(input)
     else
         Message("/skirmish  show or hide the window")
         Message("/skirmish lock | unlock | reset")
+        Message("/skirmish minimap  - show or hide the minimap button")
         Message("/skirmish alerts on|off  - warn when a player who beat you is near")
         Message("/skirmish sound on|off  - play a sound with that warning")
         Message("/skirmish status  - what this client lets the addon see")
@@ -489,6 +493,7 @@ local function Initialize()
     addon.db = db
     addon.currentZone = addon.ZoneName(addon.ZoneText())
     addon.CreateWindow(db)
+    addon.CreateMinimapButton(db)
     for event in pairs(handlers) do
         if event ~= "COMBAT_LOG_EVENT_UNFILTERED" then SafeRegister(event) end
     end

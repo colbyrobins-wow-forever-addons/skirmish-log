@@ -1,19 +1,21 @@
 -- The fight window, opened in the middle of the screen by clicking a player:
--- their recorded fights on the left, the chosen fight's attacks and damage on the right.
+-- their recorded fights on the left, the chosen fight's attacks and damage on
+-- the right. Drawn like the game's built-in damage meter (see Skin.lua).
 local _, addon = ...
 
-local LINE_HEIGHT = 15
-local TITLE_HEIGHT = 22
+local Skin = addon.Skin
+local STEP = Skin.ROW + Skin.GAP
 local WIDTH, HEIGHT = 640, 400
 local LIST_WIDTH = 200
-local PANE_HEIGHT = HEIGHT - TITLE_HEIGHT - 10
-local WHITE = "Interface\\Buttons\\WHITE8X8"
-local ICON_SIZE = LINE_HEIGHT - 1
+local PANE_TOP = Skin.HEADER + 4
+local PANE_HEIGHT = HEIGHT - PANE_TOP - 6
+local ICON_SIZE = Skin.ROW
 local UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 local AUTO_ATTACK = 6603
 -- Bars with no single spell behind them.
 local GROUP_ICONS = {["Melee / other"] = AUTO_ATTACK, ["Auto attack / other"] = AUTO_ATTACK}
 local COLORS = {header = {1, 0.82, 0}, text = {1, 1, 1}, dim = {0.6, 0.6, 0.6}, spacer = {1, 1, 1}}
+local FONTS = {bar = Skin.BAR_FONT, header = "GameFontNormal"}
 
 local window
 local panes = {}
@@ -61,28 +63,31 @@ local function LineEnter(line)
     GameTooltip:Show()
 end
 
+-- A line is a meter bar (spell icon, bar, name and amount) or plain text.
+-- Its texts sit on a layer above the bar, so they show either way.
 local function CreateLine(pane, index)
     local line = CreateFrame("Button", nil, pane)
-    line:SetHeight(LINE_HEIGHT)
-    line:SetPoint("TOPLEFT", pane, "TOPLEFT", 2, -(2 + (index - 1) * LINE_HEIGHT))
+    line:SetHeight(Skin.ROW)
+    line:SetPoint("TOPLEFT", pane, "TOPLEFT", 2, -(2 + (index - 1) * STEP))
     line:SetWidth(pane.width - 4)
     line.selectedTexture = line:CreateTexture(nil, "BACKGROUND")
     line.selectedTexture:SetAllPoints()
     line.selectedTexture:SetColorTexture(1, 0.82, 0, 0.18)
-    line.bar = line:CreateTexture(nil, "BORDER")
-    line.bar:SetPoint("TOPLEFT")
-    line.bar:SetPoint("BOTTOMLEFT", 0, 1)
-    line.bar:SetTexture(WHITE)
-    line.right = line:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    line.right:SetPoint("RIGHT", -3, 0)
-    line.right:SetJustifyH("RIGHT")
     line.icon = line:CreateTexture(nil, "ARTWORK")
     line.icon:SetSize(ICON_SIZE, ICON_SIZE)
     line.icon:SetPoint("LEFT", 0, 0)
     line.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    line.left = line:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    line.left:SetPoint("LEFT", 3, 0)
-    line.left:SetPoint("RIGHT", line.right, "LEFT", -6, 0)
+    line.bar = Skin.Bar(line)
+    line.bar:SetPoint("TOPLEFT", ICON_SIZE, 0)
+    line.bar:SetPoint("BOTTOMRIGHT")
+    line.bar:SetMinMaxValues(0, 1)
+    local texts = CreateFrame("Frame", nil, line)
+    texts:SetAllPoints()
+    texts:SetFrameLevel(line.bar:GetFrameLevel() + 2)
+    line.right = texts:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    line.right:SetPoint("RIGHT", -5, 0)
+    line.right:SetJustifyH("RIGHT")
+    line.left = texts:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     line.left:SetJustifyH("LEFT")
     line.left:SetWordWrap(false)
     line.highlight = line:CreateTexture(nil, "HIGHLIGHT")
@@ -104,7 +109,7 @@ local function BarIcon(spec)
 end
 
 local function RenderPane(pane, specs, barColors)
-    local visible = math.max(1, math.floor((PANE_HEIGHT - 4) / LINE_HEIGHT))
+    local visible = math.max(1, math.floor((PANE_HEIGHT - 4 + Skin.GAP) / STEP))
     pane.offset = math.max(0, math.min(pane.offset, #specs - visible))
     for index = 1, math.max(visible, #pane.lines) do
         local line = pane.lines[index] or (index <= visible and CreateLine(pane, index))
@@ -112,7 +117,11 @@ local function RenderPane(pane, specs, barColors)
         if line then
             line.spec = spec or nil
             if spec then
+                local isBar = spec.kind == "bar"
                 local color = COLORS[spec.kind] or COLORS.text
+                local font = FONTS[spec.kind] or "GameFontHighlightSmall"
+                line.left:SetFontObject(font)
+                line.right:SetFontObject(font)
                 line.left:SetText(spec.text)
                 line.left:SetTextColor(color[1], color[2], color[3])
                 line.right:SetText(spec.right or "")
@@ -120,18 +129,14 @@ local function RenderPane(pane, specs, barColors)
                 line.highlight:SetShown(spec.encounter ~= nil or spec.tooltip ~= nil)
                 line.selectedTexture:SetShown(spec.selected == true)
                 line.left:ClearAllPoints()
-                line.left:SetPoint("LEFT", spec.kind == "bar" and ICON_SIZE + 4 or 3, 0)
+                line.left:SetPoint("LEFT", isBar and ICON_SIZE + 3 or 3, 0)
                 line.left:SetPoint("RIGHT", line.right, "LEFT", -6, 0)
-                if spec.kind == "bar" then
+                line.icon:SetShown(isBar)
+                line.bar:SetShown(isBar)
+                if isBar then
                     line.icon:SetTexture(BarIcon(spec))
-                    line.icon:Show()
-                    local bar = barColors[spec.owner] or barColors.theirs
-                    line.bar:SetWidth(math.max(1, (pane.width - 4) * spec.fraction))
-                    line.bar:SetVertexColor(bar[1], bar[2], bar[3], 0.55)
-                    line.bar:Show()
-                else
-                    line.icon:Hide()
-                    line.bar:Hide()
+                    line.bar:SetValue(spec.fraction)
+                    line.bar:SetStatusBarColor(unpack(barColors[spec.owner] or barColors.theirs))
                 end
                 line:Show()
             else
@@ -168,21 +173,17 @@ end
 
 local function NewPane(name, left, width)
     local pane = CreateFrame("Frame", nil, window)
-    pane:SetPoint("TOPLEFT", window, "TOPLEFT", left, -(TITLE_HEIGHT + 5))
+    pane:SetPoint("TOPLEFT", window, "TOPLEFT", left, -PANE_TOP)
     pane:SetSize(width, PANE_HEIGHT)
     pane.width, pane.offset, pane.lines = width, 0, {}
     pane:EnableMouseWheel(true)
     pane:SetScript("OnMouseWheel", function(_, delta) Scroll(pane, delta) end)
-    local background = pane:CreateTexture(nil, "BACKGROUND")
-    background:SetAllPoints()
-    background:SetColorTexture(1, 1, 1, 0.03)
     panes[name] = pane
     return pane
 end
 
 local function CreateWindow()
-    window = CreateFrame("Frame", "SkirmishLogDetail", UIParent,
-        BackdropTemplateMixin and "BackdropTemplate" or nil)
+    window = CreateFrame("Frame", "SkirmishLogDetail", UIParent)
     addon.detailWindow = window
     window:SetSize(WIDTH, HEIGHT)
     window:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
@@ -190,48 +191,28 @@ local function CreateWindow()
     window:SetClampedToScreen(true)
     window:SetMovable(true)
     window:EnableMouse(true)
-    if window.SetBackdrop then
-        window:SetBackdrop({bgFile = WHITE, edgeFile = WHITE, edgeSize = 1})
-        window:SetBackdropColor(0.04, 0.04, 0.06, 0.94)
-        window:SetBackdropBorderColor(0, 0, 0, 1)
-    end
+    window.background = Skin.Background(window)
     -- Escape closes it, like other popup windows.
-    if UISpecialFrames then table.insert(UISpecialFrames, "SkirmishLogDetail") end
+    table.insert(UISpecialFrames, "SkirmishLogDetail")
 
-    local title = CreateFrame("Frame", nil, window)
-    title:SetPoint("TOPLEFT", 1, -1)
-    title:SetPoint("TOPRIGHT", -1, -1)
-    title:SetHeight(TITLE_HEIGHT)
-    title:EnableMouse(true)
-    title:RegisterForDrag("LeftButton")
-    title:SetScript("OnDragStart", function() window:StartMoving() end)
-    title:SetScript("OnDragStop", function() window:StopMovingOrSizing() end)
-    local titleBackground = title:CreateTexture(nil, "BACKGROUND")
-    titleBackground:SetAllPoints()
-    titleBackground:SetColorTexture(0.35, 0.05, 0.05, 0.9)
-    window.title = title:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    window.title:SetPoint("LEFT", 8, 0)
-    window.record = title:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local header = Skin.Header(window, function() window:StartMoving() end,
+        function() window:StopMovingOrSizing() end)
+    window.header = header
+    window.close = Skin.RedButton(header, "Close (Esc)", function() addon.HideDetail() end)
+    window.title = header:CreateFontString(nil, "OVERLAY", Skin.TITLE_FONT)
+    window.title:SetPoint("LEFT", 8, 1)
+    window.record = header:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     window.record:SetPoint("LEFT", window.title, "RIGHT", 12, 0)
-
-    local close = CreateFrame("Button", nil, title)
-    close:SetSize(20, 18)
-    close:SetPoint("RIGHT", -2, 0)
-    close.text = close:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    close.text:SetPoint("CENTER")
-    close.text:SetText("x")
-    local closeHighlight = close:CreateTexture(nil, "HIGHLIGHT")
-    closeHighlight:SetAllPoints()
-    closeHighlight:SetColorTexture(1, 1, 1, 0.15)
-    close:SetScript("OnClick", function() addon.HideDetail() end)
-    window.close = close
+    window.record:SetPoint("RIGHT", window.close, "LEFT", -8, 0)
+    window.record:SetJustifyH("LEFT")
+    window.record:SetWordWrap(false)
 
     NewPane("list", 5, LIST_WIDTH)
     NewPane("main", LIST_WIDTH + 12, WIDTH - LIST_WIDTH - 17)
     local divider = window:CreateTexture(nil, "ARTWORK")
-    divider:SetPoint("TOPLEFT", window, "TOPLEFT", LIST_WIDTH + 8, -(TITLE_HEIGHT + 5))
+    divider:SetPoint("TOPLEFT", window, "TOPLEFT", LIST_WIDTH + 8, -PANE_TOP)
     divider:SetSize(1, PANE_HEIGHT)
-    divider:SetColorTexture(1, 1, 1, 0.12)
+    divider:SetColorTexture(1, 0.82, 0, 0.25)
     window:Hide()
 end
 

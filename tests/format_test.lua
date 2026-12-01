@@ -34,8 +34,9 @@ assert(summary:find("Lost") and summary:find("1m 05s") and summary:find("taken 1
 assert(addon.FormatCoords(0.4523, 0.6789) == "45.2, 67.9")
 local pinLink = addon.MapPinLink({map = 1431, x = 0.45234, y = 0.6789})
 assert(pinLink:find("|Hworldmap:1431:4523:6789|h", 1, true) and pinLink:find("Map Pin Location", 1, true))
-local share = addon.PinShareText("LINK", "Horde")
-assert(share == "LINK Alliance ganking here", share)
-assert(addon.PinShareText("LINK", "Alliance") == "LINK Horde ganking here")
-assert(addon.PinShareText("LINK", nil) == "LINK Enemies ganking here")
+local share = addon.PinShareText("LINK", {name = "Stabby", level = 31, class = "Rogue", faction = "Alliance"}, "Horde")
+assert(share == "LINK Ally Stabby Rogue (31).", share)
+-- Fights saved before factions were kept: the side opposite yours.
+assert(addon.PinShareText("LINK", {name = "Stabby", level = -1}, "Alliance") == "LINK Horde Stabby.")
+assert(addon.PinShareText("LINK", {name = "Stabby"}, nil) == "LINK Stabby.")
 print("format tests passed")

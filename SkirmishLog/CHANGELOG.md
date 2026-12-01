@@ -2,9 +2,21 @@
 
 ## Unreleased
 
-- The map pin note shared with a right-click is now a warning for others
-  nearby: "Alliance ganking here" (or "Horde ganking here" if you are
-  Alliance).
+- New look: the main window and the fight window now copy the game's
+  built-in damage meter: its header, buttons, background, bars, and fonts.
+  Rows show class icons and are numbered.
+- The header title is the zone; click it for the zone menu (the game's own
+  dropdown menu) and hover it for the zone's totals. **C** clears, and the red
+  button collapses the window to its header (click again to show the list).
+- New **minimap button**: left-click opens or closes Skirmish Log,
+  right-click opens settings, drag to move. `/skirmish minimap` shows or
+  hides it.
+- A **gear** button opens settings: **Lock window**, **Rival alerts**,
+  **Alert sound**, **Minimap button**, and **Close Skirmish Log**.
+- The note shared with a right-click map pin is now shorter: the player's
+  faction, name, class, and level after the pin
+  ("[pin] Horde Stabby Rogue (31)."; "Ally" for Alliance).
+- Players' factions are now saved when seen.
 
 ## 0.1.1 - 2026-11-28
 
