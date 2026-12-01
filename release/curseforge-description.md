@@ -1,15 +1,16 @@
 # Skirmish Log
 
 Remember every enemy player you fight in **WoW Forever**. Skirmish Log keeps a
-small meter-style window of the players you have fought in each zone, with
+small window, drawn like the game's built-in damage meter, of the players you
+have fought in each zone, with
 your win/loss record against each one, a damage breakdown of every fight, and
 a warning when someone who beat you shows up again.
 
 ## Features
 
 - **One row per enemy player** in the current zone, newest fight first:
-  level, name and Forever surname, class color, your record (wins-losses),
-  W/L ratio, and how long ago you fought.
+  class icon, level, name and Forever surname, class-colored bar, your record
+  (wins-losses), W/L ratio, and how long ago you fought.
 - **Win, loss, or draw.** They die while you are alive: a win. You die: a
   loss. Combat ends with nobody dead: a draw.
 - **Fight details on hover:** race and class, full record, your last five
@@ -20,16 +21,21 @@ a warning when someone who beat you shows up again.
   hit.
 - **Share where you fought:** right-click a player to set a map pin where you
   last fought them. The pin shows on your map and minimap, and your chat box
-  opens on General chat with the pin's link and a note such as "killed me
-  here". Press Enter to post it, or Escape to keep it. Right-click a fight in the fight window
+  opens on General chat with the pin's link and who it was, such as
+  "[pin] Horde Stabby Rogue (31).". Press Enter to post it, or Escape to keep it. Right-click a fight in the fight window
   to pin that one.
 - **Rival warning:** when a player who has beaten you appears on a
   nameplate, your target, or under your mouse, a chat warning (with a
   raid-warning sound) gives your record against them. At most once every five
   minutes per player.
-- **Kept per zone until you clear it.** Click the zone name to view another
-  zone's history. **Clear** (click twice) clears the zone you are viewing;
-  Shift-click twice clears every zone.
+- **Kept per zone until you clear it.** Click the zone name in the header to
+  view another zone's history. **C** (click twice) clears the zone you are
+  viewing; Shift-click twice clears every zone.
+- **Collapse and close:** the red button collapses the window to its header.
+  The **minimap button** opens and closes Skirmish Log (right-click for
+  settings, drag to move it).
+- **Settings** on the gear: lock the window, rival alerts, alert sound, and
+  the minimap button.
 
 ## Commands
 
@@ -37,6 +43,7 @@ a warning when someone who beat you shows up again.
 | --- | --- |
 | `/skirmish` | Show or hide the window |
 | `/skirmish lock`, `/skirmish unlock` | Lock the window's position and size |
+| `/skirmish minimap` | Show or hide the minimap button |
 | `/skirmish reset` | Put the window back in the middle at its default size |
 | `/skirmish alerts on\|off` | Turn the rival warning on or off |
 | `/skirmish sound on\|off` | Turn the warning sound on or off |

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-11-30
 
 - New look: the main window and the fight window now copy the game's
   built-in damage meter: its header, buttons, background, bars, and fonts.

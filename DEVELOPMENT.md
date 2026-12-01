@@ -28,6 +28,19 @@ Follow the release gate in `../WOW-ADDON-PRACTICES.md`. The upload kit is in
 
 Entries for released versions are in `docs/development-history.md`.
 
+## 2026-11-30: Release preparation 0.2.0
+
+- User asked to push a new release after reporting the new look, collapse,
+  and minimap button "look good" in game. Recorded as release authorization;
+  the full in-game checklists below (and the pin note) were not confirmed
+  item by item.
+- Version 0.2.0: minor, for the new look, minimap button, and settings menu.
+  TOC version, CHANGELOG, `changelog-0.2.0.md`, `UPLOAD-GUIDE.md`, and
+  `curseforge-description.md` updated (the description also had an outdated
+  pin note). Screenshots in `release/screenshots/` still show the old look.
+- Runtime files: only the TOC version differs from the tested build `34e3136`.
+- Local: checks pass.
+
 ## 2026-11-30: Damage-meter look
 
 - The main window and the fight window (Detail.lua) are drawn like the
